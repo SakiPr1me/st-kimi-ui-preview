@@ -39,7 +39,7 @@ import { nsfwInit, buildInjection as nsfwBuildInjection, nsfwParse, nsfwApply, n
 import { oai_settings } from "../../../openai.js";  
 import { createCustomModelManager } from './custom-models.js?b=1.46.619';
 import { createSchemeSwitcher } from './scheme-api.js?b=v1.0.0';
-import { createSelfUpdater } from './self-update.js?b=v1.0.5-preview';
+import { createSelfUpdater } from './self-update.js?b=v1.0.4';
 
 import { createPresetControls, deferCard, once as ywOnce } from './panel-loader.js?b=1.46.693';
 import { createTalkFloors } from './talk-floors.js?b=v1.1.1';
@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.693';
+const PLUGIN_VERSION = '1.46.700';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -14202,10 +14202,17 @@ const YW_PLAY_CLOSE_CSS = `
     }
 }`;
 // Pure class-based paragraph indentation. Zero :has() or @scope selectors on resize.
+// Use ::before inline-block spacer (matching .yw-indent) so third-party themes/extensions
+// that force text-indent:0 !important (e.g. #sheld #chat ... p) cannot suppress middle paragraphs.
 var YW_INDENT_CSS = `
 #chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.yw-prose-indent,
 #chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.custom-yw-prose-indent,
-#chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.yw-fb-indent { text-indent:2em !important; }`;
+#chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.yw-fb-indent { text-indent:0 !important; }
+#chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.yw-prose-indent::before,
+#chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.custom-yw-prose-indent::before,
+#chat.yw-indent-active .mes:not([is_user="true"]):not([is_system="true"]) .mes_text p.yw-fb-indent::before {
+    content:"" !important; display:inline-block !important; width:2em !important; height:0 !important; margin:0 !important; padding:0 !important; border:0 !important; font:inherit !important; vertical-align:baseline !important;
+}`;
 function ywSwapSheets(force=false) {
     const active=ywArtActive(), enabled=!!settings.enabled, id='kimi-settings-style';
     const story=String(active), on=String(enabled);
@@ -21745,12 +21752,14 @@ function ywHealthReport(includeAddons) {
     if (sampleP) {
         try {
             const pcs = getComputedStyle(sampleP);
-            pIndent = pcs.textIndent || '无';
+            const bcs = getComputedStyle(sampleP, '::before');
+            const beforeW = bcs && bcs.content && bcs.content !== 'none' ? parseFloat(bcs.width) : 0;
+            pIndent = Number.isFinite(beforeW) && beforeW > 0 ? (Math.round(beforeW * 10) / 10 + 'px') : (pcs.textIndent || '无');
             pFont = pcs.fontSize || '无';
             pLine = pcs.lineHeight || '无';
         } catch {}
     }
-    const customCssEl = document.getElementById('custom-css') || document.getElementById('customCSS');
+    const customCssEl = document.getElementById('custom-style') || document.getElementById('custom-css') || document.getElementById('customCSS');
     const customCssTxt = typeof customCssEl?.textContent === 'string' ? customCssEl.textContent : (typeof customCssEl?.value === 'string' ? customCssEl.value : '');
     const customCssLen = customCssTxt.trim().length;
     const customCssHasIndent = customCssLen > 0 && /text-indent/i.test(customCssTxt);

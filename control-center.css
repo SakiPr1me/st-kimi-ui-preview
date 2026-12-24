@@ -4354,43 +4354,62 @@
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+    max-width: calc(var(--ywcc-qact-n, 4) * 96px);
+    margin: 0 auto;
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    min-height: 28px;
-    padding: 3px 8px;
+    justify-content: center;
+    gap: 3.5px;
+    height: 23px;
+    min-height: 23px;
+    margin: 0;
+    padding: 0 5px;
     border: 1px solid var(--ywcc-line);
     border-radius: var(--yw-r-pill);
     background: var(--ywcc-surface-3);
     color: var(--ywcc-ink);
     font: inherit;
-    font-size: var(--yw-fs-sub);
-    font-weight: 550;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
+#ywcc-root.ywcc-root .ywcc-qact-pill > span:not(.ywcc-ico) {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    transform: translateY(-0.25px);
+}
+
 #ywcc-root.ywcc-root .ywcc-tbox-grid.is-editing ~ .ywcc-qact-in-tbox .ywcc-qact-row {
     display: grid;
+    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
     gap: 6px;
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-pill.is-editing-pill {
+    height: 28px;
+    min-height: 28px;
     justify-content: space-between;
     cursor: grab;
     touch-action: none;
     user-select: none;
     border-style: dashed;
-    padding: 3px 5px 3px 9px;
+    padding: 0 5px 0 9px;
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-pill.is-editing-pill .ywcc-eye-badge.is-inline {
@@ -4412,12 +4431,18 @@
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-ico {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 11px;
+    height: 11px;
     color: var(--ywcc-flame-ink);
 }
 
 #ywcc-root.ywcc-root .ywcc-qact-ico svg {
-    width: 13px;
-    height: 13px;
+    width: 11px;
+    height: 11px;
 }
 
 /* ---------- 10. 预设条目直控（两列精致发光玻璃卡 + 发光小拨钮 + Emoji 优先 + 宝石兜底 SVG） ---------- */
@@ -4494,11 +4519,11 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 1px solid var(--ywcc-line);
-    border-radius: 10px;
+    border-radius: 8px;
     background: color-mix(in srgb, var(--ywcc-surface-3) 78%, transparent);
     color: var(--ywcc-muted);
     cursor: pointer;
@@ -4535,19 +4560,26 @@
     display: inline-flex;
     flex: none;
     align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 10px;
+    justify-content: center;
+    gap: 3.5px;
+    height: 24px;
+    padding: 0 9px;
     border: 1px solid var(--ywcc-line);
     border-radius: var(--yw-r-pill);
     background: color-mix(in srgb, var(--ywcc-surface-3) 60%, transparent);
     color: var(--ywcc-muted);
     font: inherit;
-    font-size: var(--yw-fs-sub);
+    font-size: 10.5px;
     font-weight: 550;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#ywcc-root.ywcc-root .ywcc-pdir-tab-ico svg {
+    width: 12px;
+    height: 12px;
 }
 
 #ywcc-root.ywcc-root .ywcc-pdir-tab:hover {
@@ -7589,8 +7621,18 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
-    #ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-tbox-grid:not(.is-compact) {
+    #ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-tbox-grid {
         grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    #ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-qact-row {
+        max-width: calc(var(--ywcc-qact-n, 4) * 112px);
+        gap: 10px;
+    }
+
+    #ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-qact-pill:not(.is-editing-pill) {
+        padding: 0 8px;
+        gap: 4px;
     }
 
     #ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-pdir-tabs {
@@ -7704,7 +7746,9 @@
 @media (max-width: 410px) {
     #ywcc-root.ywcc-root .ywcc-qact-row {
         display: grid;
+        grid-auto-flow: row;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: none;
         gap: 6px;
     }
 
