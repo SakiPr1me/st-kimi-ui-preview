@@ -7707,9 +7707,11 @@
 .ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary .kimi-card-sub {
     flex: 1 1 auto !important;
     min-width: 0 !important;
+    margin-left: auto !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
+    text-align: right !important;
     color: var(--ywcc-muted) !important;
     opacity: 1 !important;
 }
