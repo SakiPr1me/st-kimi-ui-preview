@@ -6850,6 +6850,8 @@
 #ywcc-root.ywcc-root #yws-banner,
 #ywcc-root.ywcc-root #yws-repbanner,
 #ywcc-root.ywcc-root #yws-noticebanner,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .yws-host,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] #kimi_presetstore_body.yws-host,
 #yws-dlg-host[data-ywcc-skin] {
     --SmartThemeBodyColor: var(--ywcc-ink);
     --SmartThemeBlurTintColor: var(--ywcc-surface);
@@ -7515,7 +7517,27 @@
     font-size: var(--yw-fs-sub);
 }
 
-/* ---------- 14. 扩展抽屉外卡（发光主按钮 + HTTP 409 / 商店单行不挤压） ---------- */
+/* ---------- 14. 扩展抽屉外卡（暗色宿主×浅色皮肤隔离 + 发光主按钮 + HTTP 409 / 商店单行不挤压） ---------- */
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin],
+.ywcc-setting-card[data-ywcc-skin] {
+    --SmartThemeBodyColor: var(--ywcc-ink);
+    --SmartThemeBlurTintColor: var(--ywcc-surface);
+    --SmartThemeQuoteColor: var(--ywcc-flame-ink);
+    --SmartThemeBorderColor: var(--ywcc-line);
+    --kimi-ink-1: var(--ywcc-ink);
+    --kimi-ink-2: color-mix(in srgb, var(--ywcc-ink) 86%, transparent);
+    --kimi-ink-3: var(--ywcc-muted);
+    --kimi-ink-name: var(--ywcc-ink);
+    --kimi-menu-accent: var(--ywcc-flame);
+    --kimi-menu-ink: var(--ywcc-ink);
+    --kimi-menu-line: var(--ywcc-line-strong);
+    --kimi-menu-surface: var(--ywcc-surface-2);
+    --kimi-menu-raised: var(--ywcc-surface-3);
+    --kimi-play-fav: color-mix(in srgb, #7c5cd6 68%, var(--ywcc-ink));
+    --kimi-play-latest: color-mix(in srgb, #c25692 68%, var(--ywcc-ink));
+    color: var(--ywcc-ink);
+}
 
 .ywcc-setting-card {
     border: 1px solid var(--ywcc-panel-border, var(--ywcc-line-strong));
@@ -7524,6 +7546,20 @@
     background-image: var(--ywcc-panel-bg);
     box-sizing: border-box;
     overflow: hidden;
+}
+
+.ywcc-setting-card .ywcc-setting-title {
+    color: var(--ywcc-ink) !important;
+    border: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.ywcc-setting-card .ywcc-setting-title::before,
+.ywcc-setting-card .ywcc-setting-title::after {
+    content: none !important;
+    display: none !important;
 }
 
 .ywcc-setting-card .ywcc-setting-mark {
@@ -7541,6 +7577,13 @@
     box-shadow: var(--ywcc-glow);
 }
 
+.ywcc-setting-card[data-ywcc-skin] .ywcc-btn-ghost {
+    border: 1px solid var(--ywcc-line-strong) !important;
+    background: var(--ywcc-surface-2) !important;
+    color: var(--ywcc-ink) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-version .kimi-ver-card,
 .ywcc-setting-card .ywcc-setting-version .kimi-ver-card {
     display: flex !important;
     flex-wrap: wrap !important;
@@ -7549,8 +7592,11 @@
     max-width: 100% !important;
     padding: 8px 10px !important;
     border: 1px solid var(--ywcc-line) !important;
+    border-left: 1px solid var(--ywcc-line) !important;
     border-radius: var(--yw-r-item) !important;
     background: var(--ywcc-surface-2) !important;
+    box-shadow: var(--ywcc-card-shine) !important;
+    color: var(--ywcc-ink) !important;
     box-sizing: border-box !important;
     overflow: hidden !important;
 }
@@ -7561,8 +7607,10 @@
     box-sizing: border-box !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-version .kimi-ver-txt,
 .ywcc-setting-card .ywcc-setting-version .kimi-ver-txt {
     flex: 1 1 auto !important;
+    color: var(--ywcc-ink) !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
@@ -7577,40 +7625,128 @@
     white-space: nowrap !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-version .kimi-chk-btn,
 .ywcc-setting-card .ywcc-setting-version .kimi-chk-btn {
     flex: none !important;
     max-width: 100% !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
+    border: 1px solid var(--ywcc-ring) !important;
     border-radius: var(--yw-r-pill) !important;
+    background: var(--ywcc-flame-soft) !important;
+    color: var(--ywcc-flame-ink) !important;
     padding: 4px 10px !important;
+    animation: none !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin]:not([data-ywcc-theme="dark"]) .ywcc-setting-version .kimi-chk-btn[data-result="newer"] {
+    color: #15803d !important;
+    border-color: rgba(21, 128, 61, 0.42) !important;
+    background: rgba(21, 128, 61, 0.10) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin]:not([data-ywcc-theme="dark"]) .ywcc-setting-version .kimi-chk-btn[data-result="fail"] {
+    color: #b91c1c !important;
+    border-color: rgba(185, 28, 28, 0.42) !important;
+    background: rgba(185, 28, 28, 0.10) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin]:not([data-ywcc-theme="dark"]) .ywcc-setting-version .kimi-chk-btn[data-result="higher"] {
+    color: #9a6700 !important;
+    border-color: rgba(154, 103, 0, 0.42) !important;
+    background: rgba(154, 103, 0, 0.10) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card,
 .ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card {
     border: 1px solid var(--ywcc-line) !important;
+    border-left: 1px solid var(--ywcc-line) !important;
     border-radius: var(--yw-r-item) !important;
     background: var(--ywcc-surface-2) !important;
+    box-shadow: var(--ywcc-card-shine) !important;
+    color: var(--ywcc-ink) !important;
     overflow: hidden !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary,
 .ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary {
     min-width: 0;
     overflow: hidden;
+    color: var(--ywcc-ink) !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 0 !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary:hover,
+.ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary:hover {
+    background: var(--ywcc-surface-hover) !important;
+    filter: none !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card[open] > summary,
+.ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card[open] > summary {
+    border-bottom: 1px solid var(--ywcc-line) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary .kimi-card-ico,
+.ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary .kimi-card-ico {
+    color: var(--ywcc-flame) !important;
+    opacity: 0.92 !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary .kimi-card-main,
 .ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary .kimi-card-main {
     flex: 0 0 auto !important;
+    color: var(--ywcc-ink) !important;
     white-space: nowrap !important;
 }
 
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary .kimi-card-sub,
 .ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary .kimi-card-sub {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
-    opacity: 0.72;
+    color: var(--ywcc-muted) !important;
+    opacity: 1 !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary::after,
+.ywcc-setting-card:not(#ywcc-scope-boost) .ywcc-setting-content > details.kimi-card > summary::after {
+    color: var(--ywcc-muted) !important;
+    opacity: 0.85 !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > .kimi-card-body {
+    color: var(--ywcc-ink) !important;
+    background: transparent !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content .kimi-inner-card,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content .kimi-master-row {
+    background: var(--ywcc-surface-3) !important;
+    border-color: var(--ywcc-line) !important;
+    color: var(--ywcc-ink) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content .kimi-btn,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content .menu_button {
+    background: var(--ywcc-surface-3) !important;
+    border-color: var(--ywcc-line-strong) !important;
+    color: var(--ywcc-ink) !important;
+}
+
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content select,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content textarea,
+#kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content .text_pole {
+    background: var(--ywcc-surface) !important;
+    background-color: var(--ywcc-surface) !important;
+    border: 1px solid var(--ywcc-line-strong) !important;
+    color: var(--ywcc-ink) !important;
 }
 
 /* ---------- 15. 响应式布局（桌面宽工作台 / 标准浮窗 / 390px 手机两列精致发光卡） ---------- */

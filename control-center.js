@@ -6,7 +6,7 @@ import { rootThemeChanged } from './theme-watch.js?b=1.46.660';
    - 不写业务数据；只通过 getSettings/saveSettings 保存 controlCenter.favorites/recent。
    ========================================================================== */
 
-export const CONTROL_CENTER_VERSION = '2.5.19';
+export const CONTROL_CENTER_VERSION = '2.5.20';
 export const PANEL_SELECTOR = '#ywcc-root .ywcc-panel';
 
 const ROOT_ID = 'ywcc-root';
