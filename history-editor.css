@@ -38,7 +38,7 @@
 .yw-history .ywh-hint { margin: 0; color: var(--ywh-muted); font-size: 11px; line-height: 1.45; }
 .yw-history .ywh-panel > .ywh-hint { padding: 2px 17px 0; }
 .yw-history .ywh-tools { display: flex; gap: 6px; align-items: center; padding: 7px 17px 0; }
-.yw-history button, .yw-history .ywh-search, .yw-history .ywh-field {
+.yw-history button, .yw-history .ywh-search, .yw-history .ywh-range, .yw-history .ywh-field, .yw-history .ywh-batch-input, .yw-history .ywh-batch-scope {
     margin: 0;
     border: 1px solid var(--ywh-line);
     border-radius: 6px;
@@ -49,14 +49,80 @@
 .yw-history button { min-height: 26px; padding: 2px 7px; font-size: 11px; cursor: pointer; white-space: nowrap; }
 .yw-history button:hover:not(:disabled) { background: color-mix(in srgb, var(--ywh-ink) 13%, transparent); }
 .yw-history button:disabled { opacity: .47; cursor: default; }
-.yw-history :is(button,input,textarea,summary):focus-visible { outline: 2px solid var(--ywh-accent); outline-offset: 1px; }
+.yw-history :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--ywh-accent); outline-offset: 1px; }
 .yw-history :is(.ywh-close,.ywh-maximize) { width: 29px; min-height: 29px; padding: 0; background: transparent; font-size: 16px; line-height: 1; }
 .yw-history .ywh-search { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; }
-.yw-history .ywh-search::placeholder { color: var(--ywh-muted); opacity: 1; }
-.yw-history .ywh-filters { display: flex; align-items: center; gap: 10px; padding: 3px 17px 4px; color: var(--ywh-muted); font-size: 11px; }
+.yw-history .ywh-search::placeholder, .yw-history .ywh-range::placeholder, .yw-history .ywh-batch-input::placeholder { color: var(--ywh-muted); opacity: 1; }
+.yw-history .ywh-batch-toggle.ywh-active {
+    border-color: color-mix(in srgb, var(--ywh-accent) 60%, transparent);
+    background: color-mix(in srgb, var(--ywh-accent) 16%, transparent);
+    color: var(--ywh-accent);
+    font-weight: 660;
+}
+.yw-history .ywh-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 3px 17px 4px; color: var(--ywh-muted); font-size: 11px; }
 .yw-history .ywh-filters label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; min-height: 23px; }
-.yw-history .ywh-filters input { margin: 0; accent-color: var(--ywh-accent); transform: none; }
+.yw-history .ywh-filters input[type="checkbox"] { margin: 0; accent-color: var(--ywh-accent); transform: none; }
+.yw-history .ywh-range { flex: 0 1 155px; min-width: 110px; max-width: 100%; min-height: 25px; padding: 2px 7px; font-size: 11px; }
+.yw-history .ywh-range.ywh-invalid {
+    border-color: #e5666b;
+    background: color-mix(in srgb, #e5666b 12%, transparent);
+    color: color-mix(in srgb, #e5666b 75%, var(--ywh-ink));
+}
 .yw-history .ywh-tally { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yw-history .ywh-batch {
+    display: grid;
+    gap: 6px;
+    margin: 2px 17px 5px;
+    padding: 8px 10px;
+    border: 1px solid var(--ywh-line);
+    border-radius: 8px;
+    background: var(--ywh-control);
+}
+.yw-history .ywh-batch[hidden] { display: none; }
+.yw-history .ywh-batch-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.yw-history .ywh-batch-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    max-height: 26dvh;
+    padding: 5px 8px;
+    resize: vertical;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.yw-history .ywh-batch-opts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    font-size: 11px;
+    color: var(--ywh-muted);
+}
+.yw-history .ywh-batch-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; min-height: 24px; }
+.yw-history .ywh-batch-opts input[type="checkbox"] { margin: 0; accent-color: var(--ywh-accent); transform: none; }
+.yw-history .ywh-batch-scope { min-height: 26px; padding: 2px 6px; font-size: 11px; max-width: 100%; }
+.yw-history .ywh-batch-scope option { background: var(--ywh-surface, #232530); color: var(--ywh-ink); }
+.yw-history .ywh-batch-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.yw-history .ywh-batch-summary { font-size: 11px; color: var(--ywh-muted); min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.yw-history .ywh-batch-summary.ywh-summary-err { color: color-mix(in srgb, #e5666b 78%, var(--ywh-ink)); font-weight: 600; }
+.yw-history .ywh-floor.ywh-selected {
+    background: color-mix(in srgb, var(--ywh-accent) 9%, transparent);
+    border-radius: 6px;
+    padding-inline: 6px;
+}
+.yw-history .ywh-floor-check { margin: 0 2px 0 0; accent-color: var(--ywh-accent); cursor: pointer; flex: none; transform: none; }
+.yw-history .ywh-hit-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1.5;
+    color: var(--ywh-accent);
+    background: color-mix(in srgb, var(--ywh-accent) 16%, transparent);
+    white-space: nowrap;
+}
 .yw-history .ywh-status { padding: 1px 17px 5px; font-size: 11px; color: var(--ywh-accent); }
 .yw-history .ywh-status:empty { display: none; }
 .yw-history .ywh-list {
@@ -136,12 +202,16 @@
 @media (max-width: 600px) {
     .yw-history { width: calc(100vw - 10px); height: calc(100dvh - 14px); border-radius: 10px; }
     .yw-history :is(.ywh-head,.ywh-panel > .ywh-hint,.ywh-tools,.ywh-filters,.ywh-status,.ywh-list) { padding-inline: 11px; }
+    .yw-history .ywh-batch { margin-inline: 11px; padding: 7px 8px; }
+    .yw-history .ywh-batch-inputs { grid-template-columns: minmax(0, 1fr); }
+    .yw-history .ywh-range { flex: 1 1 120px; min-width: 0; }
     .yw-history .ywh-title { font-size: 15px; }
     .yw-history .ywh-text { font-size: 12.5px; }
     .yw-history .ywh-list { padding-bottom: max(13px, env(safe-area-inset-bottom)); }
 }
 @media (pointer: coarse) {
     .yw-history :is(.ywh-close,.ywh-maximize) { width: 35px; min-height: 35px; }
-    .yw-history :is(button,.ywh-search,.ywh-filters label) { min-height: 30px; }
-    .yw-history .ywh-search { font-size: 16px; }
+    .yw-history :is(button,.ywh-search,.ywh-range,.ywh-batch-scope,.ywh-filters label,.ywh-batch-opts label) { min-height: 30px; }
+    .yw-history .ywh-floor-check { width: 17px; height: 17px; }
+    .yw-history .ywh-search, .yw-history .ywh-range, .yw-history .ywh-batch-input { font-size: 16px; }
 }

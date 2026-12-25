@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.704';
+const PLUGIN_VERSION = '1.46.705';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -483,8 +483,8 @@ const UI = {
         foldTitle: "自动修正正文换行 &amp; Name 注入", fixLabel: "自动修正正文换行", fixHint: "如果出现只有单换行的情况(没有空行)，插件为其自动补上。可自定义，用逗号分隔。", fixMarkerLabel: "正文修正标记：", fixNow: "修正当前楼层", fixRevert: "修正回退",
         nameLabel: "Name 注入（仅 Step 1 生效时）", nameEnabled: "启用 Name 注入", nameValueLabel: "Name 值：", nameScopeLabel: "应用到分支：",
         wordEnabled: "启用（生成后自动应用）", wordAdd: "+ 添加规则",
-        wordHint: "每行：查找→替换，模式可选简单/正则；勾选应用层（仅显示 / 仅后端提示词，可都勾）。规则勿碰 &lt;scene&gt;/&lt;content&gt; 等标签。",
-        wrEnabled: "启用该规则", wrFind: "查找", wrReplace: "替换", wrSimple: "简单", wrRegex: "正则", wrDisplay: "仅显示", wrPrompt: "仅后端提示词", wrDelete: "删除",
+        wordHint: "每行：查找→替换（支持不限字数多行段落，替换留空即删除），模式可选简单 / 段落（自动兼容换行与空格差异） / 正则；勾选应用层（仅显示 / 仅后端提示词，可都勾）。规则勿碰 &lt;scene&gt;/&lt;content&gt; 等标签。",
+        wrEnabled: "启用该规则", wrFind: "查找（支持多行长段落，不限字数）", wrReplace: "替换（留空即删除）", wrSimple: "简单", wrParagraph: "段落", wrRegex: "正则", wrDisplay: "仅显示", wrPrompt: "仅后端提示词", wrDelete: "删除",
         wrApplyHist: "修改所有铅笔内真实字", wrUndo: "回退修改", wrUndoTitle: "恢复该条规则「修改所有铅笔内真实字」修改前的所有历史消息原文",
         tagTitle: "标签修复（修复残缺/补缺失/先完整扫描）",
         tagHint: "📌 缩进 = 嵌套，不缩进的互为同级。\n🔍 自动修复 AI 输出缺失的标签闭合。",
@@ -580,8 +580,8 @@ const UI = {
         foldTitle: "Body Line-Fix &amp; Name Injection", fixLabel: "Auto-fix body line breaks", fixHint: "If only single newlines appear (no blank line), the plugin adds them automatically. Customize with comma-separated values.", fixMarkerLabel: "Body Fix Marker: ", fixNow: "Fix Current Message", fixRevert: "Revert Fix",
         nameLabel: "Name injection (requires active Step 1)", nameEnabled: "Enable Name Injection", nameValueLabel: "Name Value: ", nameScopeLabel: "Apply to: ",
         wordEnabled: "Enable (auto-apply after generation)", wordAdd: "+ Add Rule",
-        wordHint: "Each row: find → replace; mode simple/regex; scope checkboxes (display-only / prompt-only, both allowed). Don't touch &lt;scene&gt;/&lt;content&gt; tags.",
-        wrEnabled: "Enable this rule", wrFind: "Find", wrReplace: "Replace", wrSimple: "Simple", wrRegex: "Regex", wrDisplay: "Display only", wrPrompt: "Prompt only", wrDelete: "Delete",
+        wordHint: "Each row: find → replace (unlimited multiline paragraphs; leave replace empty to delete); mode simple / paragraph (tolerates whitespace &amp; blank-line differences) / regex; scope checkboxes (display-only / prompt-only, both allowed). Don't touch &lt;scene&gt;/&lt;content&gt; tags.",
+        wrEnabled: "Enable this rule", wrFind: "Find (unlimited multiline paragraphs)", wrReplace: "Replace (empty = delete)", wrSimple: "Simple", wrParagraph: "Paragraph", wrRegex: "Regex", wrDisplay: "Display only", wrPrompt: "Prompt only", wrDelete: "Delete",
         wrApplyHist: "Apply to all history (e.g. weird nicknames)", wrUndo: "Undo Changes", wrUndoTitle: "Restore all historical messages to their state before this rule's Apply-to-All",
         tagTitle: "Tag Fix (Fix Broken / Fill Missing / Full Scan First)",
         tagHint: "📌 Indent = nesting, siblings at same level.\n🔍 Auto-fix missing tag closes in AI output.",
@@ -677,8 +677,8 @@ const UI = {
         foldTitle: "본문 줄바꿈 보정 &amp; Name 주입", fixLabel: "본문 줄바꿈 자동 보정", fixHint: "단일 줄바꿈만 있는 경우(빈 줄 없음) 자동으로 보충. 쉼표로 구분해 커스터마이즈 가능.", fixMarkerLabel: "본문 보정 마커: ", fixNow: "현재 메시지 보정", fixRevert: "보정 되돌리기",
         nameLabel: "Name 주입 (Step 1 적용 시에만)", nameEnabled: "Name 주입 활성화", nameValueLabel: "Name 값: ", nameScopeLabel: "적용 분기: ",
         wordEnabled: "활성화 (생성 후 자동 적용)", wordAdd: "+ 규칙 추가",
-        wordHint: "각 행: 찾기→바꾸기; 모드 simple/정규식; 적용 범위 체크 (표시 전용 / 프롬프트 전용, 둘 다 가능). &lt;scene&gt;/&lt;content&gt; 등 태그는 건드리지 마세요.",
-        wrEnabled: "이 규칙 활성화", wrFind: "찾기", wrReplace: "바꾸기", wrSimple: "단순", wrRegex: "정규식", wrDisplay: "표시 전용", wrPrompt: "프롬프트 전용", wrDelete: "삭제",
+        wordHint: "각 행: 찾기→바꾸기(글자 수 제한 없는 여러 줄 문단 지원, 비워 두면 삭제); 모드 단순 / 문단(공백·빈 줄 차이 자동 호환) / 정규식; 적용 범위 체크(표시 전용 / 프롬프트 전용, 둘 다 가능). &lt;scene&gt;/&lt;content&gt; 등 태그는 건드리지 마세요.",
+        wrEnabled: "이 규칙 활성화", wrFind: "찾기 (여러 줄 긴 문단 지원)", wrReplace: "바꾸기 (비워 두면 삭제)", wrSimple: "단순", wrParagraph: "문단", wrRegex: "정규식", wrDisplay: "표시 전용", wrPrompt: "프롬프트 전용", wrDelete: "삭제",
         wrApplyHist: "이전 전체에 적용 (예: 이상한 별명)", wrUndo: "변경 되돌리기", wrUndoTitle: "이 규칙의 전체 적용 전 모든 과거 메시지 원문 복원",
         tagTitle: "태그 수정 (깨진 태그 복구/누락 보완/먼저 전체 스캔)",
         tagHint: "📌 들여쓰기 = 중첩, 들여쓰지 않으면 동급.\n🔍 AI 출력에서 누락된 태그 닫기를 자동 수정.",
@@ -1435,11 +1435,173 @@ function applyCotByMode(seedText) {
  
  
  
+function replaceLiteralPreservingEol(text, find, replacement) {
+    const raw = String(text ?? '');
+    const needle = String(find ?? '').replace(/\r\n?/g, '\n');
+    if (!needle || !raw) return raw;
+    const srcLf = raw.replace(/\r\n?/g, '\n');
+    const repLf = String(replacement ?? '').replace(/\r\n?/g, '\n');
+    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
+    let lfPos = 0;
+    let rawPos = 0;
+    const advanceToLf = targetLf => {
+        while (lfPos < targetLf && rawPos < raw.length) {
+            if (raw.charCodeAt(rawPos) === 13) {
+                rawPos += raw.charCodeAt(rawPos + 1) === 10 ? 2 : 1;
+            } else {
+                rawPos += 1;
+            }
+            lfPos += 1;
+        }
+        return rawPos;
+    };
+    const pieces = [];
+    let lastRawEnd = 0;
+    let scan = 0;
+    let matched = false;
+    while (scan <= srcLf.length - needle.length) {
+        const at = srcLf.indexOf(needle, scan);
+        if (at < 0) break;
+        const rawStart = advanceToLf(at);
+        const rawEnd = advanceToLf(at + needle.length);
+        const hitRaw = raw.slice(rawStart, rawEnd);
+        const useCrlf = wholeCrlf || hitRaw.includes('\r\n');
+        pieces.push(raw.slice(lastRawEnd, rawStart), useCrlf ? repLf.replace(/\n/g, '\r\n') : repLf);
+        lastRawEnd = rawEnd;
+        scan = at + needle.length;
+        matched = true;
+    }
+    if (!matched) return raw;
+    pieces.push(raw.slice(lastRawEnd));
+    return pieces.join('');
+}
+
+function wrNormMap(rawLine) {
+    let norm = '';
+    const starts = [];
+    const ends = [];
+    let i = 0;
+    while (i < rawLine.length) {
+        const ch = rawLine[i];
+        if (ch === ' ' || ch === '\t') {
+            const s = i;
+            while (i < rawLine.length && (rawLine[i] === ' ' || rawLine[i] === '\t')) i++;
+            norm += ' ';
+            starts.push(s);
+            ends.push(i);
+        } else {
+            norm += ch;
+            starts.push(i);
+            ends.push(i + 1);
+            i++;
+        }
+    }
+    return { norm, starts, ends };
+}
+
+function applyGiantParagraphRule(text, targetNorm, replacement) {
+    const repLf = String(replacement ?? '').replace(/\r\n?/g, '\n');
+    const wholeCrlf = text.includes('\r\n') && !text.replaceAll('\r\n', '').includes('\n');
+    const recs = [];
+    let pos = 0;
+    while (pos <= text.length) {
+        let nl = text.indexOf('\n', pos);
+        if (nl < 0) nl = text.length;
+        const hasCr = nl > pos && text.charCodeAt(nl - 1) === 13;
+        const contentEnd = hasCr ? nl - 1 : nl;
+        const rawLine = text.slice(pos, contentEnd);
+        const trimL = rawLine.length - rawLine.trimStart().length;
+        const trimR = rawLine.trimEnd().length;
+        const trimmed = rawLine.slice(trimL, trimR);
+        recs.push({
+            start: pos,
+            rawLine,
+            norm: trimmed ? trimmed.replace(/[ \t]+/g, ' ') : '',
+        });
+        if (nl >= text.length) break;
+        pos = nl + 1;
+    }
+    const spans = [];
+    if (targetNorm.length === 1) {
+        const pat = targetNorm[0];
+        for (const rec of recs) {
+            if (!rec.norm || rec.norm.length < pat.length) continue;
+            const { norm, starts, ends } = wrNormMap(rec.rawLine);
+            let scan = 0;
+            while (scan <= norm.length - pat.length) {
+                const at = norm.indexOf(pat, scan);
+                if (at < 0) break;
+                spans.push([rec.start + starts[at], rec.start + ends[at + pat.length - 1]]);
+                scan = at + pat.length;
+            }
+        }
+    } else {
+        const firstPat = targetNorm[0];
+        const lastPat = targetNorm[targetNorm.length - 1];
+        for (let i = 0; i < recs.length; i++) {
+            const firstRec = recs[i];
+            if (!firstRec.norm || !firstRec.norm.endsWith(firstPat)) continue;
+            let j = i + 1;
+            let ok = true;
+            for (let k = 1; k < targetNorm.length - 1; k++) {
+                while (j < recs.length && !recs[j].norm) j++;
+                if (j >= recs.length || recs[j].norm !== targetNorm[k]) { ok = false; break; }
+                j++;
+            }
+            if (!ok) continue;
+            while (j < recs.length && !recs[j].norm) j++;
+            if (j >= recs.length || !recs[j].norm.startsWith(lastPat)) continue;
+            const firstMap = wrNormMap(firstRec.rawLine);
+            const trimEndNorm = firstMap.norm.trimEnd();
+            const fIdx = trimEndNorm.length - firstPat.length;
+            if (fIdx < 0 || trimEndNorm.slice(fIdx) !== firstPat) continue;
+            const lastMap = wrNormMap(recs[j].rawLine);
+            const leadTrim = lastMap.norm.length - lastMap.norm.trimStart().length;
+            if (lastMap.norm.slice(leadTrim, leadTrim + lastPat.length) !== lastPat) continue;
+            const rawStart = firstRec.start + firstMap.starts[fIdx];
+            const rawEnd = recs[j].start + lastMap.ends[leadTrim + lastPat.length - 1];
+            spans.push([rawStart, rawEnd]);
+            i = j;
+        }
+    }
+    if (!spans.length) return text;
+    const pieces = [];
+    let last = 0;
+    for (const [s, e] of spans) {
+        if (s < last) continue;
+        const useCrlf = wholeCrlf || text.slice(s, e).includes('\r\n');
+        pieces.push(text.slice(last, s), useCrlf ? repLf.replace(/\n/g, '\r\n') : repLf);
+        last = e;
+    }
+    pieces.push(text.slice(last));
+    return pieces.join('');
+}
+
+function applyParagraphRule(text, find, replacement) {
+    const raw = String(text ?? '');
+    const findLf = String(find ?? '').replace(/\r\n?/g, '\n');
+    if (!findLf || !raw) return raw;
+    const lines = findLf.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return replaceLiteralPreservingEol(raw, find, replacement);
+    if (findLf.length > 16000) {
+        return applyGiantParagraphRule(raw, lines.map(l => l.replace(/[ \t]+/g, ' ')), replacement);
+    }
+    const esc = seg => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pat = lines
+        .map(line => line.split(/[ \t]+/).map(esc).join('[ \\t]+'))
+        .join('[ \\t]*\\r?\\n(?:[ \\t]*\\r?\\n)*[ \\t]*');
+    const re = new RegExp(pat, 'g');
+    const repLf = String(replacement ?? '').replace(/\r\n?/g, '\n');
+    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
+    return raw.replace(re, match => (wholeCrlf || match.includes('\r\n')) ? repLf.replace(/\n/g, '\r\n') : repLf);
+}
+
 function applySingleRule(r, text, ignoreEnabled = false) {
     if (!r || (!ignoreEnabled && r.enabled === false) || !r.find || typeof text !== 'string' || !text) return text;
     try {
         if (r.mode === 'regex') return text.replace(new RegExp(r.find, 'g'), r.replace ?? '');
-        return text.split(r.find).join(r.replace ?? '');
+        if (r.mode === 'paragraph') return applyParagraphRule(text, r.find, r.replace ?? '');
+        return replaceLiteralPreservingEol(text, r.find, r.replace ?? '');
     } catch (e) { console.warn('[余温工具箱] 词汇替换规则无效:', r.find, e); return text; }
 }
 
@@ -16292,19 +16454,28 @@ function htmlEscape(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
- 
+function textareaEscape(s) {
+    const esc = htmlEscape(s);
+    return (esc.startsWith('\n') || esc.startsWith('\r')) ? ('\n' + esc) : esc;
+}
+
 function renderWordReplaceRows() {
     const rules = Array.isArray(settings.wordReplacements) ? settings.wordReplacements : [];
-    const rows = rules.map((r, i) => `
-        <div style="margin-top:4px;padding:5px;border:1px solid rgba(128,128,128,.2);border-radius:4px">
-          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
-            <input type="checkbox" class="wr-enabled" data-idx="${i}" ${r.enabled === false ? '' : 'checked'} title="${t('wrEnabled')}"/>
-            <input type="text" class="wr-find" data-idx="${i}" value="${htmlEscape(r.find)}" placeholder="${t('wrFind')}" style="width:100px"/>
-            <span>→</span>
-            <input type="text" class="wr-replace" data-idx="${i}" value="${htmlEscape(r.replace)}" placeholder="${t('wrReplace')}" style="width:100px"/>
-            <select class="wr-mode" data-idx="${i}" style="width:52px;flex:none">
-              <option value="simple" ${r.mode === 'regex' ? '' : 'selected'}>${t('wrSimple')}</option>
-              <option value="regex" ${r.mode === 'regex' ? 'selected' : ''}>${t('wrRegex')}</option>
+    const rows = rules.map((r, i) => {
+        const mode = r.mode === 'regex' ? 'regex' : (r.mode === 'paragraph' ? 'paragraph' : 'simple');
+        const multi = mode === 'paragraph' || String(r.find ?? '').includes('\n') || String(r.replace ?? '').includes('\n');
+        const rowCnt = multi ? 2 : 1;
+        return `
+        <div class="wr-rule-card" style="margin-top:4px;padding:5px;border:1px solid rgba(128,128,128,.2);border-radius:4px">
+          <div style="display:flex;gap:4px;align-items:flex-start;flex-wrap:wrap">
+            <input type="checkbox" class="wr-enabled" data-idx="${i}" ${r.enabled === false ? '' : 'checked'} title="${t('wrEnabled')}" style="margin-top:5px;flex:none"/>
+            <textarea class="wr-find" data-idx="${i}" rows="${rowCnt}" placeholder="${t('wrFind')}" style="flex:1 1 130px;min-width:0;resize:vertical;min-height:28px;line-height:1.4">${textareaEscape(r.find)}</textarea>
+            <span style="margin-top:4px;flex:none">→</span>
+            <textarea class="wr-replace" data-idx="${i}" rows="${rowCnt}" placeholder="${t('wrReplace')}" style="flex:1 1 130px;min-width:0;resize:vertical;min-height:28px;line-height:1.4">${textareaEscape(r.replace)}</textarea>
+            <select class="wr-mode" data-idx="${i}" style="width:62px;flex:none">
+              <option value="simple" ${mode === 'simple' ? 'selected' : ''}>${t('wrSimple')}</option>
+              <option value="paragraph" ${mode === 'paragraph' ? 'selected' : ''}>${t('wrParagraph')}</option>
+              <option value="regex" ${mode === 'regex' ? 'selected' : ''}>${t('wrRegex')}</option>
             </select>
           </div>
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:4px">
@@ -16314,10 +16485,11 @@ function renderWordReplaceRows() {
             <button class="wr-undo kimi-btn" data-idx="${i}" title="${t('wrUndoTitle')}">${t('wrUndo')}</button>
             <button class="wr-del kimi-btn" data-idx="${i}">${t('wrDelete')}</button>
           </div>
-        </div>`).join('');
+        </div>`;
+    }).join('');
     const container = document.getElementById(extensionName + "_word_list");
     if (container) container.innerHTML = rows;
-    return rows;  
+    return rows;
 }
 
 
@@ -19821,6 +19993,14 @@ ${(settings.clinePriority && settings.clinePriority.length ? settings.clinePrior
         } catch (e) {   }
     });
      
+    $("#" + extensionName + "_word_list").on("input", ".wr-find, .wr-replace", function () {
+        const idx = Number($(this).attr("data-idx"));
+        const r = Array.isArray(settings.wordReplacements) ? settings.wordReplacements[idx] : null;
+        if (!r) return;
+        if ($(this).hasClass("wr-find")) r.find = $(this).val();
+        else if ($(this).hasClass("wr-replace")) r.replace = $(this).val();
+        saveSettingsDebounced();
+    });
     $("#" + extensionName + "_word_list").on("change", ".wr-enabled, .wr-find, .wr-replace, .wr-mode, .wr-scope-display, .wr-scope-prompt", function () {
         const idx = Number($(this).attr("data-idx"));
         const r = Array.isArray(settings.wordReplacements) ? settings.wordReplacements[idx] : null;
@@ -19828,7 +20008,15 @@ ${(settings.clinePriority && settings.clinePriority.length ? settings.clinePrior
         if ($(this).hasClass("wr-enabled")) r.enabled = $(this).is(":checked");
         else if ($(this).hasClass("wr-find")) r.find = $(this).val();
         else if ($(this).hasClass("wr-replace")) r.replace = $(this).val();
-        else if ($(this).hasClass("wr-mode")) r.mode = $(this).val();
+        else if ($(this).hasClass("wr-mode")) {
+            r.mode = $(this).val();
+            if (r.mode === "paragraph") {
+                const card = $(this).closest(".wr-rule-card");
+                card.find(".wr-find, .wr-replace").each(function () {
+                    if (Number(this.rows || 1) < 2) this.rows = 2;
+                });
+            }
+        }
         else if ($(this).hasClass("wr-scope-display")) r.scopeDisplay = $(this).is(":checked");
         else if ($(this).hasClass("wr-scope-prompt")) r.scopePrompt = $(this).is(":checked");
         saveSettingsDebounced();

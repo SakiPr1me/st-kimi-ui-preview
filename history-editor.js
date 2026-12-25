@@ -1,10 +1,123 @@
-export const HISTORY_EDITOR_VERSION = '1.0.7';
+export const HISTORY_EDITOR_VERSION = '1.1.0';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
 const comparable = text => lf(text).trim();
 export function readingText(text) {
     return comparable(text).replace(/\n(?:[ \t]*\n){2,}/g, '\n\n');
+}
+
+export function parseFloorRange(input) {
+    const raw = String(input ?? '').trim();
+    if (!raw) return { active: false, valid: true, ranges: [], matches: () => true };
+    const tokens = raw.split(/[\s,，;；、]+/).filter(Boolean);
+    const ranges = [];
+    for (const token of tokens) {
+        const single = /^#?(\d+)$/.exec(token);
+        if (single) {
+            const n = Number(single[1]);
+            if (!Number.isSafeInteger(n) || n < 0) return { active: true, valid: false, ranges: [], matches: () => false };
+            ranges.push([n, n]);
+            continue;
+        }
+        const pair = /^(?:#?(\d+))?(?:\.\.|[-~～—–])(?:#?(\d+))?$/.exec(token);
+        if (!pair || (pair[1] === undefined && pair[2] === undefined)) {
+            return { active: true, valid: false, ranges: [], matches: () => false };
+        }
+        const lo = pair[1] === undefined ? 0 : Number(pair[1]);
+        const hi = pair[2] === undefined ? Infinity : Number(pair[2]);
+        if ((lo !== 0 && !Number.isSafeInteger(lo)) || (hi !== Infinity && !Number.isSafeInteger(hi)) || lo < 0 || hi < 0) {
+            return { active: true, valid: false, ranges: [], matches: () => false };
+        }
+        ranges.push(lo <= hi ? [lo, hi] : [hi, lo]);
+    }
+    return {
+        active: true,
+        valid: true,
+        ranges,
+        matches: id => Number.isInteger(id) && id >= 0 && ranges.some(([lo, hi]) => id >= lo && id <= hi),
+    };
+}
+
+export function countLiteralMatches(source, find, { ignoreCase = false } = {}) {
+    const src = lf(asText(source));
+    const needle = lf(asText(find));
+    if (!needle || !src) return 0;
+    const hay = ignoreCase ? src.toLowerCase() : src;
+    const pat = ignoreCase ? needle.toLowerCase() : needle;
+    if (!pat) return 0;
+    let count = 0;
+    let pos = 0;
+    while (pos <= hay.length - pat.length) {
+        const at = hay.indexOf(pat, pos);
+        if (at < 0) break;
+        count += 1;
+        pos = at + pat.length;
+    }
+    return count;
+}
+
+export function replaceLiteralText(source, find, replacement, { ignoreCase = false } = {}) {
+    const raw = asText(source);
+    const needle = lf(asText(find));
+    if (!needle || !raw) return raw;
+    const srcLf = lf(raw);
+    const repLf = lf(asText(replacement));
+    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
+
+    let hay = srcLf;
+    let pat = needle;
+    let mapLowerToLf = null;
+    if (ignoreCase) {
+        hay = srcLf.toLowerCase();
+        pat = needle.toLowerCase();
+        if (!pat) return raw;
+        if (hay.length !== srcLf.length) {
+            mapLowerToLf = [];
+            for (let i = 0; i < srcLf.length; i++) {
+                const lc = srcLf[i].toLowerCase();
+                for (let k = 0; k < lc.length; k++) mapLowerToLf.push(i);
+            }
+            mapLowerToLf.push(srcLf.length);
+        }
+    }
+
+    let lfPos = 0;
+    let rawPos = 0;
+    const advanceToLf = targetLf => {
+        while (lfPos < targetLf && rawPos < raw.length) {
+            if (raw.charCodeAt(rawPos) === 13) {
+                rawPos += raw.charCodeAt(rawPos + 1) === 10 ? 2 : 1;
+            } else {
+                rawPos += 1;
+            }
+            lfPos += 1;
+        }
+        return rawPos;
+    };
+
+    const pieces = [];
+    let lastRawEnd = 0;
+    let scan = 0;
+    let matchedAny = false;
+    while (scan <= hay.length - pat.length) {
+        const at = hay.indexOf(pat, scan);
+        if (at < 0) break;
+        const lfStart = mapLowerToLf ? mapLowerToLf[at] : at;
+        const lfEnd = mapLowerToLf ? mapLowerToLf[at + pat.length] : (at + pat.length);
+        const rawStart = advanceToLf(lfStart);
+        const rawEnd = advanceToLf(lfEnd);
+        const hitRaw = raw.slice(rawStart, rawEnd);
+        const useCrlf = wholeCrlf || hitRaw.includes('\r\n');
+        const written = useCrlf ? repLf.replace(/\n/g, '\r\n') : repLf;
+        pieces.push(raw.slice(lastRawEnd, rawStart), written);
+        lastRawEnd = rawEnd;
+        scan = at + pat.length;
+        matchedAny = true;
+    }
+    if (!matchedAny) return raw;
+    pieces.push(raw.slice(lastRawEnd));
+    return pieces.join('');
 }
 
 function isTool(message) {
@@ -467,6 +580,108 @@ export function createHistoryAccess({ host, regex, tauri, doc = document, toolSu
         return { changed:true };
     }
 
+    async function writeBatch(snapshot, entries) {
+        if (!Array.isArray(entries) || !entries.length) {
+            return { changed: false, committed: 0, displayPending: false };
+        }
+        const seen = new Set();
+        const staged = [];
+        for (const item of entries) {
+            if (!item || !item.row) continue;
+            const row = item.row;
+            if (seen.has(row.id)) continue;
+            seen.add(row.id);
+            assertCurrent(snapshot, row);
+            const text = asText(item.text);
+            if (text === row.raw) continue;
+            const message = row.message;
+            const swipe = row.swipe;
+            const swipes = message.swipes;
+            const swipeInfo = message.swipe_info;
+            const activeSwipe = Number.isInteger(swipe) && Array.isArray(swipes) && swipe in swipes;
+            staged.push({
+                row, text, message, oldRaw: row.raw,
+                oldExtra: message.extra, swipe, swipes, swipeInfo,
+                oldSwipe: swipes?.[swipe], oldInfo: swipeInfo?.[swipe], activeSwipe,
+                expectedExtra: null,
+            });
+        }
+        if (!staged.length) return { changed: false, committed: 0, displayPending: false };
+        if (typeof host.saveChatConditional !== 'function') throw new Error('当前酒馆没有聊天保存接口。');
+        const metadata = host.chat_metadata;
+        const oldTainted = metadata?.tainted;
+        for (const item of staged) {
+            item.message.mes = item.text;
+            item.message.extra = { ...item.oldExtra };
+            delete item.message.extra.native;
+            delete item.message.extra.reasoning_signature;
+            delete item.message.extra.token_count;
+            delete item.message.extra.display_text;
+            item.expectedExtra = item.message.extra;
+            if (item.activeSwipe) {
+                item.swipes[item.swipe] = item.text;
+                if (item.oldInfo && Array.isArray(item.swipeInfo)) {
+                    item.swipeInfo[item.swipe] = { ...item.oldInfo, extra: { ...item.message.extra } };
+                }
+            }
+        }
+        if (metadata) metadata.tainted = true;
+        const allSavedAs = (rows, useOriginal) => staged.every(item => {
+            const want = useOriginal ? item.oldRaw : item.text;
+            return rows[item.row.id]?.mes === want
+                && (!item.activeSwipe || rows[item.row.id]?.swipes?.[item.swipe] === want);
+        });
+        try {
+            await saveCurrent(snapshot, rows => allSavedAs(rows, false));
+        } catch {
+            const untouched = sameChat(snapshot) && staged.every(item =>
+                snapshot.chat[item.row.id] === item.message
+                && item.message.mes === item.text
+                && item.message.swipe_id === item.swipe
+                && item.message.extra === item.expectedExtra);
+            if (!untouched) {
+                throw new Error('批量保存结果未确认，聊天已经变化。请重新打开并核对。');
+            }
+            for (const item of staged) {
+                item.message.mes = item.oldRaw;
+                if (item.oldExtra === undefined) delete item.message.extra;
+                else item.message.extra = item.oldExtra;
+                if (item.activeSwipe) {
+                    item.swipes[item.swipe] = item.oldSwipe;
+                    if (item.oldInfo && Array.isArray(item.swipeInfo)) item.swipeInfo[item.swipe] = item.oldInfo;
+                }
+            }
+            if (metadata) {
+                if (oldTainted === undefined) delete metadata.tainted;
+                else metadata.tainted = oldTainted;
+            }
+            try { await saveCurrent(snapshot, rows => allSavedAs(rows, true)); } catch {
+                throw new Error('批量写入未确认，酒馆也未确认恢复。请检查存档。');
+            }
+            throw new Error('批量保存失败，所有楼层原文已恢复。');
+        }
+        if (!sameChat(snapshot)) return { changed: true, committed: staged.length, displayPending: false };
+        const events = host.event_types;
+        let displayPending = false;
+        for (const item of staged) {
+            if (!sameChat(snapshot) || snapshot.chat[item.row.id] !== item.message) continue;
+            try {
+                if (events?.MESSAGE_EDITED) await host.eventSource.emit(events.MESSAGE_EDITED, item.row.id);
+            } catch { /* A listener failure must not prevent the native floor redraw. */ }
+            try {
+                if (sameChat(snapshot) && snapshot.chat[item.row.id] === item.message) {
+                    const mounted = doc.querySelector(`#chat .mes[mesid="${item.row.id}"]`);
+                    if (mounted) host.updateMessageBlock?.(item.row.id, item.message);
+                    if (mounted && host.finalizeMessageContent) await host.finalizeMessageContent(item.row.id, events?.MESSAGE_UPDATED);
+                    else if (events?.MESSAGE_UPDATED) await host.eventSource.emit(events.MESSAGE_UPDATED, item.row.id);
+                }
+            } catch {
+                displayPending = true;
+            }
+        }
+        return { changed: true, committed: staged.length, displayPending };
+    }
+
     async function remove(snapshot, row) {
         assertCurrent(snapshot,row);
         if (!host.deleteMessage || !host.saveChatConditional) throw new Error('当前酒馆没有聊天删除或保存接口。');
@@ -486,7 +701,7 @@ export function createHistoryAccess({ host, regex, tauri, doc = document, toolSu
         catch { throw new Error('这一楼已在界面移除，酒馆尚未确认保存。请重新打开聊天核对。'); }
     }
 
-    return { capture, sameChat, preview, resolveEdit, write, remove };
+    return { capture, sameChat, preview, resolveEdit, write, writeBatch, remove };
 }
 
 // Use the host Markdown engine without rerunning the chat display hooks on the filtered text.
@@ -573,6 +788,26 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             editNote:'清空文字再保存即可删掉这段。', rawNote:'这里修改的是当前分支整楼原文。',
             editDepth:'编辑文字', deleteQuestion:'删除整楼及它的所有分支？',
             failed:'读取失败，请关闭后重新打开。', conflict:'楼层有变动，请关闭后重新打开。',
+            batchToggle:'批量替换', rangePh:'楼层范围如 10-30', rangeBad:'楼层范围格式有误（示例：10-30、#5、1, 10-20、10-、-20）。',
+            batchFindPh:'查找文字（支持多行长段落，不限字数，保留空格与换行）',
+            batchReplacePh:'替换为（留空即删除所查文字，不限字数）',
+            scopeFiltered:'仅发送保留文字', scopeRaw:'整楼原文',
+            ignoreCase:'不区分大小写', onlyHit:'只看命中楼层', selectAllHit:'全选命中', clearSel:'清空勾选',
+            hitBadge:n=>`命中 ${n} 处`,
+            batchApplyReplace:n=>`批量替换（${n} 处）`, batchApplyDelete:n=>`批量删除（${n} 处）`,
+            batchSummaryEmpty:'输入要查找的文字以预览全聊天命中统计。',
+            batchSummaryNone:'当前范围内没有命中楼层。',
+            batchSummary:(floors,hits,sel)=>sel>0
+                ? `已勾选 ${sel} 楼中命中 ${floors} 楼（共 ${hits} 处）`
+                : `范围内共命中 ${floors} 楼（共 ${hits} 处，未勾选则处理全部命中）`,
+            batchConfirmReplace:(floors,hits,scope)=>`确定将 ${floors} 层楼中的 ${hits} 处命中替换为新内容？（作用层：${scope}）`,
+            batchConfirmDelete:(floors,hits,scope)=>`确定删除 ${floors} 层楼中的 ${hits} 处命中文字？（作用层：${scope}）`,
+            batchDoneReplace:(floors,hits)=>`已批量替换 ${floors} 楼（共 ${hits} 处）。`,
+            batchDoneDelete:(floors,hits)=>`已批量删除 ${floors} 楼（共 ${hits} 处）。`,
+            batchSkipped:ids=>` 已跳过 ${ids}（无法安全映射回原文，可切至「整楼原文」处理）。`,
+            batchAllSkipped:ids=>`以下楼层无法安全映射回原文：${ids}，请切换为「整楼原文」再执行。`,
+            undoBatch:n=>`撤销批量(${n}楼)`, undoneBatch:n=>`已撤销批量修改（恢复 ${n} 楼）。`,
+            selectFloor:id=>`选择 #${id} 楼`,
         },
         en: {
             title:'Edit chat history', hint:'Review retained text under the current preset, toolbox context, and status settings. Double-click a paragraph to edit.',
@@ -586,12 +821,35 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             editNote:'To delete this text, empty the field and save.', rawNote:'This edits the entire source of the current swipe.',
             editDepth:'Edit text', deleteQuestion:'Delete this floor and all its swipes?',
             failed:'Could not read history. Close and reopen.', conflict:'This floor changed. Close and reopen.',
+            batchToggle:'Batch replace', rangePh:'Floor range e.g. 10-30', rangeBad:'Invalid floor range (e.g. 10-30, #5, 1, 10-20, 10-, -20).',
+            batchFindPh:'Find text (unlimited multiline paragraphs, keeps spaces & newlines)',
+            batchReplacePh:'Replace with (leave empty to delete matches)',
+            scopeFiltered:'Sent retained text only', scopeRaw:'Full raw source',
+            ignoreCase:'Ignore case', onlyHit:'Matched only', selectAllHit:'Select matched', clearSel:'Clear',
+            hitBadge:n=>`${n} match${n===1?'':'es'}`,
+            batchApplyReplace:n=>`Replace (${n})`, batchApplyDelete:n=>`Delete (${n})`,
+            batchSummaryEmpty:'Enter text to find for a full-chat match preview.',
+            batchSummaryNone:'No matching floors in the current range.',
+            batchSummary:(floors,hits,sel)=>sel>0
+                ? `${floors} matched among ${sel} selected (${hits} occurrences)`
+                : `${floors} matched floors in range (${hits} occurrences; none checked = all matched)`,
+            batchConfirmReplace:(floors,hits,scope)=>`Replace ${hits} occurrence(s) across ${floors} floor(s)? (Scope: ${scope})`,
+            batchConfirmDelete:(floors,hits,scope)=>`Delete ${hits} occurrence(s) across ${floors} floor(s)? (Scope: ${scope})`,
+            batchDoneReplace:(floors,hits)=>`Replaced ${hits} occurrence(s) across ${floors} floor(s).`,
+            batchDoneDelete:(floors,hits)=>`Deleted ${hits} occurrence(s) across ${floors} floor(s).`,
+            batchSkipped:ids=>` Skipped ${ids} (could not safely map to source; switch to "Full raw source").`,
+            batchAllSkipped:ids=>`Could not safely map ${ids} to source. Switch to "Full raw source" and retry.`,
+            undoBatch:n=>`Undo batch (${n})`, undoneBatch:n=>`Batch undone (${n} floor(s) restored).`,
+            selectFloor:id=>`Select floor #${id}`,
         },
     };
     const w = () => words[language()] || words.en;
     const renderedParts = new WeakMap();
     let reader, sourcePanel, sourceStatus, sourceScroll, sourceOpener;
-    let dialog, list, search, status, tally, all, includeRaw, undoButton, snapshot, draft, undo, epoch = 0, limit = 100, waiting = false, saving = false;
+    let dialog, list, search, rangeInput, status, tally, all, includeRaw, undoButton, snapshot, draft, undo, epoch = 0, limit = 100, waiting = false, saving = false;
+    let batchToggleButton, batchPanel, batchFind, batchReplace, batchScope, batchIgnoreCase, batchOnlyHit, batchSelectAllBtn, batchClearSelBtn, batchSummaryEl, batchApplyBtn;
+    let batchOpen = false;
+    const selectedFloors = new Set();
     let opener, refreshNotice, refreshTimer = null, searchTimer = null;
     const view = doc.defaultView;
     const fieldHeightKey = 'yw-history-editor-height';
@@ -629,7 +887,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     function setSaving(value) {
         saving = value;
         dialog.setAttribute('aria-busy', String(value));
-        for (const control of dialog.querySelectorAll('button,textarea,input')) {
+        for (const control of dialog.querySelectorAll('button,textarea,input,select')) {
             if (value) {
                 if (!control.disabled) { control.disabled = true; control.dataset.ywhBusyLock = 'true'; }
             } else if (control.dataset.ywhBusyLock === 'true') {
@@ -698,9 +956,12 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     }
     function create() {
         if (!doc.getElementById('yw-history-css')) {
-            const link = element('link');    
-            link.rel = 'stylesheet';    
-            link.href = new URL('./history-editor.css?v=' + HISTORY_EDITOR_VERSION,import.meta.url).href;    
+            const link = element('link');
+    
+            link.rel = 'stylesheet';
+    
+            link.href = new URL('./history-editor.css?v=' + HISTORY_EDITOR_VERSION,import.meta.url).href;
+    
             doc.head.appendChild(link);
         }
         dialog = element('dialog','yw-history');
@@ -731,8 +992,20 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             clearTimeout(searchTimer);
             searchTimer = setTimeout(()=>{ limit=100; list.scrollTop=0; render(); },100);
         });
+        batchToggleButton = button(w().batchToggle,()=>{
+            batchOpen = !batchOpen;
+            batchPanel.hidden = !batchOpen;
+            batchToggleButton.classList.toggle('ywh-active',batchOpen);
+            batchToggleButton.setAttribute('aria-expanded',String(batchOpen));
+            if (batchOpen && !batchFind.value) {
+                const q = search.value;
+                if (q && !/^#\d+$/.test(q.trim())) batchFind.value = q;
+            }
+            render();
+        },'ywh-batch-toggle');
+        batchToggleButton.setAttribute('aria-expanded','false');
         undoButton = button(w().undo,undoEdit);
-        tools.append(search,undoButton);
+        tools.append(search,batchToggleButton,undoButton);
         const filters = element('div','ywh-filters');
         const toggle = (label, callback) => {
             const wrapper = element('label');
@@ -749,12 +1022,82 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         };
         includeRaw = toggle(w().includeRaw,()=>changeFilter(includeRaw));
         all = toggle(w().showEmpty,()=>changeFilter(all));
+        rangeInput = element('input','ywh-range');
+        rangeInput.type = 'text';
+        rangeInput.placeholder = w().rangePh;
+        rangeInput.setAttribute('aria-label',w().rangePh);
+        rangeInput.addEventListener('input',()=>{
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(()=>{ limit=100; list.scrollTop=0; render(); },80);
+        });
         tally = element('span','ywh-tally');
-        filters.append(tally);
+        filters.append(rangeInput,tally);
+
+        batchPanel = element('section','ywh-batch');
+        batchPanel.hidden = true;
+        const batchInputs = element('div','ywh-batch-inputs');
+        batchFind = element('textarea','ywh-batch-input ywh-batch-find');
+        batchFind.rows = 2;
+        batchFind.placeholder = w().batchFindPh;
+        batchFind.setAttribute('aria-label',w().batchFindPh);
+        batchReplace = element('textarea','ywh-batch-input ywh-batch-replace');
+        batchReplace.rows = 2;
+        batchReplace.placeholder = w().batchReplacePh;
+        batchReplace.setAttribute('aria-label',w().batchReplacePh);
+        const onBatchInput = () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(()=>{ render(); },80);
+        };
+        batchFind.addEventListener('input',onBatchInput);
+        batchReplace.addEventListener('input',onBatchInput);
+        batchInputs.append(batchFind,batchReplace);
+
+        const batchOpts = element('div','ywh-batch-opts');
+        batchScope = element('select','ywh-batch-scope');
+        batchScope.setAttribute('aria-label',w().scopeFiltered);
+        const optFiltered = element('option','',w().scopeFiltered);
+        optFiltered.value = 'filtered';
+        const optRaw = element('option','',w().scopeRaw);
+        optRaw.value = 'raw';
+        batchScope.append(optFiltered,optRaw);
+        batchScope.value = 'filtered';
+        batchScope.addEventListener('change',()=>render());
+
+        const batchCheck = (label, cls, cb) => {
+            const wrap = element('label');
+            const inp = element('input',cls);
+            inp.type = 'checkbox';
+            inp.addEventListener('change',cb);
+            wrap.append(inp,element('span','',label));
+            batchOpts.append(wrap);
+            return inp;
+        };
+        batchOpts.append(batchScope);
+        batchIgnoreCase = batchCheck(w().ignoreCase,'ywh-batch-icase',()=>render());
+        batchOnlyHit = batchCheck(w().onlyHit,'ywh-batch-only-hit',()=>{ list.scrollTop=0; render(); });
+        batchSelectAllBtn = button(w().selectAllHit,()=>{
+            const plan = computeBatchPlan();
+            if (!plan.range.valid) return;
+            for (const item of plan.matched) selectedFloors.add(item.row.id);
+            render();
+        },'ywh-batch-sel-all');
+        batchClearSelBtn = button(w().clearSel,()=>{
+            selectedFloors.clear();
+            render();
+        },'ywh-batch-sel-clear');
+        batchOpts.append(batchSelectAllBtn,batchClearSelBtn);
+
+        const batchFoot = element('div','ywh-batch-foot');
+        batchSummaryEl = element('span','ywh-batch-summary');
+        batchApplyBtn = button(w().batchApplyDelete(0),()=>{ void applyBatch(); },'ywh-batch-apply ywh-destructive');
+        batchApplyBtn.disabled = true;
+        batchFoot.append(batchSummaryEl,batchApplyBtn);
+        batchPanel.append(batchInputs,batchOpts,batchFoot);
+
         status = element('div','ywh-status');
         status.setAttribute('role','status');
         list = element('div','ywh-list');
-        panel.append(head,element('p','ywh-hint',w().hint),tools,filters,status,list);
+        panel.append(head,element('p','ywh-hint',w().hint),tools,filters,batchPanel,status,list);
         sourcePanel = element('div','ywh-source');
         sourcePanel.hidden = true;
         sourceStatus = element('div','ywh-status');
@@ -803,29 +1146,104 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             '  '+hit.before,element('mark','',hit.text),hit.after);
         return snippet;
     }
+    function batchTextFor(row, scope) {
+        if (!row || row.tool) return '';
+        const hidden = !row.parts.length || !row.included;
+        if (hidden && !all.checked) return '';
+        if (scope === 'raw') return row.raw;
+        return row.included && row.parts.length ? row.filtered : '';
+    }
+    function computeBatchPlan() {
+        const range = parseFloorRange(rangeInput ? rangeInput.value : '');
+        const find = batchFind ? batchFind.value : '';
+        const scope = batchScope ? batchScope.value : 'filtered';
+        const ignoreCase = Boolean(batchIgnoreCase?.checked);
+        const hitMap = new Map();
+        const matched = [];
+        if (!snapshot || !range.valid || !find) {
+            return { range, find, scope, ignoreCase, hitMap, matched, targets: [], totalHits: 0, targetHits: 0, selectedCount: selectedFloors.size };
+        }
+        let totalHits = 0;
+        for (const row of snapshot.rows) {
+            if (row.tool || !range.matches(row.id)) continue;
+            const hay = batchTextFor(row, scope);
+            if (!hay) continue;
+            const hits = countLiteralMatches(hay, find, { ignoreCase });
+            if (hits > 0) {
+                hitMap.set(row.id, hits);
+                matched.push({ row, hits });
+                totalHits += hits;
+            }
+        }
+        const selectedInRange = [];
+        for (const id of selectedFloors) {
+            if (range.matches(id)) selectedInRange.push(id);
+        }
+        const useSelection = selectedFloors.size > 0;
+        const targets = useSelection ? matched.filter(item => selectedFloors.has(item.row.id)) : matched;
+        const targetHits = targets.reduce((sum, item) => sum + item.hits, 0);
+        return { range, find, scope, ignoreCase, hitMap, matched, targets, totalHits, targetHits, selectedCount: selectedFloors.size, selectedInRangeCount: selectedInRange.length };
+    }
+    function syncUndoButton() {
+        if (!undoButton) return;
+        const active = Boolean(undo && access.sameChat(undo.snapshot));
+        undoButton.disabled = !active;
+        undoButton.textContent = active && undo.batch ? w().undoBatch(undo.entries.length) : w().undo;
+    }
+    function updateBatchUi(plan) {
+        if (!batchPanel) return;
+        const isDelete = !batchReplace.value;
+        batchSummaryEl.classList.toggle('ywh-summary-err', !plan.range.valid);
+        if (!plan.range.valid) {
+            batchSummaryEl.textContent = w().rangeBad;
+        } else if (!plan.find) {
+            batchSummaryEl.textContent = w().batchSummaryEmpty;
+        } else if (!plan.targets.length) {
+            batchSummaryEl.textContent = w().batchSummaryNone;
+        } else {
+            batchSummaryEl.textContent = w().batchSummary(plan.targets.length, plan.targetHits, plan.selectedCount);
+        }
+        batchApplyBtn.textContent = isDelete ? w().batchApplyDelete(plan.targetHits) : w().batchApplyReplace(plan.targetHits);
+        batchApplyBtn.classList.toggle('ywh-primary', !isDelete);
+        batchApplyBtn.classList.toggle('ywh-destructive', isDelete);
+        batchApplyBtn.disabled = saving || waiting || !plan.range.valid || !plan.find || plan.targetHits === 0;
+        batchSelectAllBtn.disabled = saving || waiting || !plan.range.valid || !plan.matched.length;
+        batchClearSelBtn.disabled = saving || waiting || selectedFloors.size === 0;
+    }
     function render() {
         if (!dialog?.open || !snapshot || saving || !sourcePanel.hidden) return;
         fieldResize.disconnect();
         const top = list.scrollTop;
+        const plan = computeBatchPlan();
+        if (rangeInput) rangeInput.classList.toggle('ywh-invalid', !plan.range.valid);
+        updateBatchUi(plan);
         const query = search.value.trim();
         const floor = /^#(\d+)$/.exec(query);
         const pattern = floor ? null : searchPattern(query);
         const rows = [];
-        for (const row of snapshot.rows) {
-            if (draft?.row === row) { rows.push({row}); continue; }
-            const hidden = !row.parts.length || !row.included;
-            if (hidden && !all.checked) continue;
-            if (floor && row.id !== Number(floor[1])) continue;
-            const contentMatch = !pattern || pattern.test(row.filtered) || pattern.test(row.name);
-            const sourceHit = (includeRaw.checked || (hidden && all.checked)) && !row.tool ? findSourceHit(row,pattern) : null;
-            if (contentMatch || sourceHit) rows.push({row,sourceHit,showSnippet:!contentMatch});
+        if (plan.range.valid) {
+            for (const row of snapshot.rows) {
+                if (draft?.row === row) { rows.push({row, batchHits: plan.hitMap.get(row.id) || 0}); continue; }
+                const hidden = !row.parts.length || !row.included;
+                if (hidden && !all.checked) continue;
+                if (!plan.range.matches(row.id)) continue;
+                if (floor && row.id !== Number(floor[1])) continue;
+                const batchHits = plan.hitMap.get(row.id) || 0;
+                if (batchOpen && batchOnlyHit?.checked && plan.find && batchHits === 0) continue;
+                const contentMatch = !pattern || pattern.test(row.filtered) || pattern.test(row.name);
+                const sourceHit = (includeRaw.checked || (hidden && all.checked)) && !row.tool ? findSourceHit(row,pattern) : null;
+                if (contentMatch || sourceHit) rows.push({row,sourceHit,showSnippet:!contentMatch,batchHits});
+            }
         }
         tally.textContent = w().count(rows.length,snapshot.rows.length);
-        undoButton.disabled = !undo || !access.sameChat(undo.snapshot);
+        syncUndoButton();
         const page = doc.createDocumentFragment();
-        for (const { row,sourceHit,showSnippet } of rows.slice(0,limit)) page.append(renderRow(row,sourceHit,showSnippet));
+        for (const { row,sourceHit,showSnippet,batchHits } of rows.slice(0,limit)) page.append(renderRow(row,sourceHit,showSnippet,batchHits));
         if (rows.length > limit) page.append(button(w().more,()=>{limit+=100;render();},'ywh-more'));
-        if (!rows.length) page.append(element('p','ywh-empty',snapshot.id ? w().empty : w().noChat));
+        if (!rows.length) {
+            const emptyMsg = !snapshot.id ? w().noChat : !plan.range.valid ? w().rangeBad : w().empty;
+            page.append(element('p','ywh-empty',emptyMsg));
+        }
         list.replaceChildren(page);
         list.scrollTop = top;
     }
@@ -833,8 +1251,15 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const content = element('div','ywh-text mes_text');
         const titles = language()==='zh' ? {zy:'摘要', history_summary:'大总结', todo:'备忘录'}
             : {zy:'Summary', history_summary:'Full recap', todo:'Notes'};
-        const term = search.value.trim();
-        const hitPattern = term ? new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu') : null;
+        const batchTerm = batchOpen && batchFind?.value ? lf(batchFind.value) : '';
+        const batchIcase = Boolean(batchIgnoreCase?.checked);
+        const searchTerm = search.value.trim();
+        const hitTerm = batchTerm || (/^#\d+$/.test(searchTerm) ? '' : searchTerm);
+        const hitIgnoreCase = batchTerm ? batchIcase : true;
+        const highlightNeedle = hitTerm && hitTerm.length <= 2000 ? hitTerm : '';
+        const highlightLines = highlightNeedle && highlightNeedle.includes('\n')
+            ? highlightNeedle.split('\n').map(s => s.trim()).filter(Boolean)
+            : highlightNeedle ? [highlightNeedle] : [];
         for (const part of row.parts) {
             const title = titles[part.title];
             if (title) content.append(element('div','ywh-section-title',title));
@@ -854,19 +1279,36 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
                 paragraph.classList.add('ywh-plain');
                 paragraph.textContent = part.text;
             }
-            if (hitPattern) {
+            if (highlightLines.length) {
                 const walker = doc.createTreeWalker(paragraph,4);
                 const nodes = [];
                 for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
                 for (const node of nodes) {
                     const text = node.data;
-                    const matches = [...text.matchAll(hitPattern)];
-                    if (!matches.length) continue;
+                    const hay = hitIgnoreCase ? text.toLowerCase() : text;
+                    const ranges = [];
+                    for (const term of highlightLines) {
+                        const pat = hitIgnoreCase ? term.toLowerCase() : term;
+                        if (!pat) continue;
+                        let pos = 0;
+                        while (pos <= hay.length - pat.length) {
+                            const idx = hay.indexOf(pat, pos);
+                            if (idx < 0) break;
+                            ranges.push([idx, idx + pat.length]);
+                            pos = idx + pat.length;
+                        }
+                    }
+                    if (!ranges.length) continue;
+                    ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+                    const merged = [];
+                    for (const r of ranges) {
+                        if (!merged.length || r[0] >= merged.at(-1)[1]) merged.push(r);
+                    }
                     const highlighted = doc.createDocumentFragment();
                     let start = 0;
-                    for (const { 0: match, index } of matches) {
-                        highlighted.append(text.slice(start,index),element('mark','',match));
-                        start = index + match.length;
+                    for (const [from, to] of merged) {
+                        highlighted.append(text.slice(start, from), element('mark', '', text.slice(from, to)));
+                        start = to;
                     }
                     highlighted.append(text.slice(start));
                     node.replaceWith(highlighted);
@@ -883,11 +1325,28 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         }
         return content;
     }
-    function renderRow(row, sourceHit, showSnippet) {
+    function renderRow(row, sourceHit, showSnippet, batchHits = 0) {
         const card = element('article','ywh-floor');
         card.dataset.floor = row.id;
+        const selected = batchOpen && !row.tool && selectedFloors.has(row.id);
+        if (selected) card.classList.add('ywh-selected');
         const header = element('div','ywh-floor-head');
-        header.append(element('span','ywh-number','#'+row.id),element('span','ywh-name',row.name || (row.isUser ? w().user : w().assistant)));
+        if (batchOpen && !row.tool) {
+            const cb = element('input','ywh-floor-check');
+            cb.type = 'checkbox';
+            cb.checked = selected;
+            cb.setAttribute('aria-label',w().selectFloor(row.id));
+            cb.addEventListener('change',()=>{
+                if (cb.checked) selectedFloors.add(row.id);
+                else selectedFloors.delete(row.id);
+                card.classList.toggle('ywh-selected',cb.checked);
+                updateBatchUi(computeBatchPlan());
+            });
+            header.append(cb);
+        }
+        header.append(element('span','ywh-number','#'+row.id));
+        if (batchOpen && batchHits > 0) header.append(element('span','ywh-hit-badge',w().hitBadge(batchHits)));
+        header.append(element('span','ywh-name',row.name || (row.isUser ? w().user : w().assistant)));
         const actions = element('div','ywh-actions');
         const hasText = row.parts.length > 0;
         if (allowed(row) && draft?.row !== row) {
@@ -974,7 +1433,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
                     return;
                 }
                 const result = await access.write(source,current.row,raw);
-                if (result.changed) undo = { snapshot:source, row:{ ...current.row, raw }, previous:current.row.raw };
+                if (result.changed) undo = { snapshot:source, entries:[{ row:{ ...current.row, raw }, previous:current.row.raw }], batch:false };
                 notice = result.displayPending ? w().renderPending : w().edited;
             }
             draft = null;
@@ -985,16 +1444,90 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             else if (!access.sameChat(source)) { hideSource(false); await refresh(w().lost); }
         }
     }
+    async function applyBatch() {
+        if (saving || waiting || !snapshot || !confirmDiscard()) return;
+        const plan = computeBatchPlan();
+        if (!plan.range.valid || !plan.find || !plan.targets.length) return;
+        const replacement = batchReplace.value;
+        const isDelete = !replacement;
+        const scopeLabel = plan.scope === 'raw' ? w().scopeRaw : w().scopeFiltered;
+        const promptText = isDelete
+            ? w().batchConfirmDelete(plan.targets.length, plan.targetHits, scopeLabel)
+            : w().batchConfirmReplace(plan.targets.length, plan.targetHits, scopeLabel);
+        if (!view.confirm(promptText)) return;
+        const source = snapshot;
+        let notice;
+        draft = null;
+        setSaving(true);
+        say(w().saving);
+        try {
+            const toWrite = [];
+            const skipped = [];
+            let appliedHits = 0;
+            for (const { row, hits } of plan.targets) {
+                if (plan.scope === 'raw') {
+                    const nextRaw = replaceLiteralText(row.raw, plan.find, replacement, { ignoreCase: plan.ignoreCase });
+                    if (nextRaw !== row.raw) {
+                        toWrite.push({ row, text: nextRaw });
+                        appliedHits += hits;
+                    }
+                } else {
+                    const nextFiltered = replaceLiteralText(row.filtered, plan.find, replacement, { ignoreCase: plan.ignoreCase });
+                    if (nextFiltered === row.filtered) continue;
+                    const nextRaw = await access.resolveEdit(source, row, nextFiltered);
+                    if (nextRaw === null) {
+                        skipped.push('#' + row.id);
+                        continue;
+                    }
+                    if (nextRaw !== row.raw) {
+                        toWrite.push({ row, text: nextRaw });
+                        appliedHits += hits;
+                    }
+                }
+            }
+            if (!toWrite.length) {
+                notice = skipped.length ? w().batchAllSkipped(skipped.join('、')) : w().batchSummaryNone;
+                say(notice);
+                notice = undefined;
+                return;
+            }
+            const result = await access.writeBatch(source, toWrite);
+            if (result.changed) {
+                undo = {
+                    snapshot: source,
+                    entries: toWrite.map(item => ({ row: { ...item.row, raw: item.text }, previous: item.row.raw })),
+                    batch: true,
+                };
+            }
+            const baseMsg = isDelete
+                ? w().batchDoneDelete(result.committed, appliedHits)
+                : w().batchDoneReplace(result.committed, appliedHits);
+            notice = baseMsg + (skipped.length ? w().batchSkipped(skipped.join('、')) : '')
+                + (result.displayPending ? ' ' + w().renderPending : '');
+        } catch (error) { say(error.message || w().conflict); }
+        finally {
+            setSaving(false);
+            if (notice) await refresh(notice);
+            else if (!access.sameChat(source)) await refresh(w().lost);
+            else updateBatchUi(computeBatchPlan());
+        }
+    }
     async function undoEdit() {
         if (!undo || saving || waiting || !confirmDiscard()) return;
         const operation = undo;
         setSaving(true);
+        say(w().saving);
         let notice;
         try {
-            const result = await access.write(operation.snapshot,operation.row,operation.previous);
+            const entries = Array.isArray(operation.entries) ? operation.entries : [];
+            const result = operation.batch || entries.length > 1
+                ? await access.writeBatch(operation.snapshot, entries.map(e => ({ row: e.row, text: e.previous })))
+                : await access.write(operation.snapshot, entries[0].row, entries[0].previous);
             draft=null;
             undo=null;
-            notice=result.displayPending ? w().renderPending : w().undone;
+            notice = result.displayPending
+                ? w().renderPending
+                : (operation.batch ? w().undoneBatch(entries.length) : w().undone);
         } catch (error) { say(error.message || w().conflict); }
         finally { setSaving(false); }
         if (notice) await refresh(notice);
@@ -1047,10 +1580,15 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             if (!dialog?.open || saving) return;
             draft=null;
             undo=null;
+            selectedFloors.clear();
+            if (rangeInput) { rangeInput.value=''; rangeInput.classList.remove('ywh-invalid'); }
+            if (batchFind) batchFind.value='';
+            if (batchReplace) batchReplace.value='';
             hideSource(false);
             list.replaceChildren();
             list.scrollTop=0;
             limit=100;
+            syncUndoButton();
             void refresh(w().lost);
         });
     }
@@ -1059,7 +1597,12 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         if (dialog.open) return;
         opener=doc.activeElement;
         search.value='';
+        if (rangeInput) { rangeInput.value=''; rangeInput.classList.remove('ywh-invalid'); }
+        if (batchFind) batchFind.value='';
+        if (batchReplace) batchReplace.value='';
+        selectedFloors.clear();
         undo=null;
+        syncUndoButton();
         limit=100;
         list.replaceChildren();
         list.scrollTop=0;
