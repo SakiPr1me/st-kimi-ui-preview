@@ -1,4 +1,4 @@
-export const HISTORY_EDITOR_VERSION = '1.1.0';
+export const HISTORY_EDITOR_VERSION = '1.1.1';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
@@ -11,6 +11,7 @@ export function parseFloorRange(input) {
     const raw = String(input ?? '').trim();
     if (!raw) return { active: false, valid: true, ranges: [], matches: () => true };
     const tokens = raw.split(/[\s,，;；、]+/).filter(Boolean);
+    if (!tokens.length) return { active: true, valid: false, ranges: [], matches: () => false };
     const ranges = [];
     for (const token of tokens) {
         const single = /^#?(\d+)$/.exec(token);
@@ -39,39 +40,15 @@ export function parseFloorRange(input) {
     };
 }
 
-export function countLiteralMatches(source, find, { ignoreCase = false } = {}) {
-    const src = lf(asText(source));
-    const needle = lf(asText(find));
-    if (!needle || !src) return 0;
-    const hay = ignoreCase ? src.toLowerCase() : src;
-    const pat = ignoreCase ? needle.toLowerCase() : needle;
-    if (!pat) return 0;
-    let count = 0;
-    let pos = 0;
-    while (pos <= hay.length - pat.length) {
-        const at = hay.indexOf(pat, pos);
-        if (at < 0) break;
-        count += 1;
-        pos = at + pat.length;
-    }
-    return count;
-}
-
-export function replaceLiteralText(source, find, replacement, { ignoreCase = false } = {}) {
-    const raw = asText(source);
-    const needle = lf(asText(find));
-    if (!needle || !raw) return raw;
-    const srcLf = lf(raw);
-    const repLf = lf(asText(replacement));
-    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
-
+function findLiteralLfSpans(srcLf, needleLf, ignoreCase) {
+    if (!needleLf || !srcLf) return [];
     let hay = srcLf;
-    let pat = needle;
+    let pat = needleLf;
     let mapLowerToLf = null;
     if (ignoreCase) {
         hay = srcLf.toLowerCase();
-        pat = needle.toLowerCase();
-        if (!pat) return raw;
+        pat = needleLf.toLowerCase();
+        if (!pat) return [];
         if (hay.length !== srcLf.length) {
             mapLowerToLf = [];
             for (let i = 0; i < srcLf.length; i++) {
@@ -81,6 +58,45 @@ export function replaceLiteralText(source, find, replacement, { ignoreCase = fal
             mapLowerToLf.push(srcLf.length);
         }
     }
+    const spans = [];
+    let scan = 0;
+    while (scan <= hay.length - pat.length) {
+        const at = hay.indexOf(pat, scan);
+        if (at < 0) break;
+        const end = at + pat.length;
+        if (mapLowerToLf) {
+            const lfStart = mapLowerToLf[at];
+            const lfEnd = mapLowerToLf[end];
+            const startsOnBoundary = at === 0 || lfStart !== mapLowerToLf[at - 1];
+            const endsOnBoundary = end === hay.length || lfEnd !== mapLowerToLf[end - 1];
+            if (!startsOnBoundary || !endsOnBoundary || lfEnd <= lfStart) {
+                scan = at + 1;
+                continue;
+            }
+            spans.push([lfStart, lfEnd]);
+        } else {
+            spans.push([at, end]);
+        }
+        scan = end;
+    }
+    return spans;
+}
+
+export function countLiteralMatches(source, find, { ignoreCase = false } = {}) {
+    const src = lf(asText(source));
+    const needle = lf(asText(find));
+    return findLiteralLfSpans(src, needle, ignoreCase).length;
+}
+
+export function replaceLiteralText(source, find, replacement, { ignoreCase = false } = {}) {
+    const raw = asText(source);
+    const needle = lf(asText(find));
+    if (!needle || !raw) return raw;
+    const srcLf = lf(raw);
+    const spans = findLiteralLfSpans(srcLf, needle, ignoreCase);
+    if (!spans.length) return raw;
+    const repLf = lf(asText(replacement));
+    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
 
     let lfPos = 0;
     let rawPos = 0;
@@ -98,13 +114,7 @@ export function replaceLiteralText(source, find, replacement, { ignoreCase = fal
 
     const pieces = [];
     let lastRawEnd = 0;
-    let scan = 0;
-    let matchedAny = false;
-    while (scan <= hay.length - pat.length) {
-        const at = hay.indexOf(pat, scan);
-        if (at < 0) break;
-        const lfStart = mapLowerToLf ? mapLowerToLf[at] : at;
-        const lfEnd = mapLowerToLf ? mapLowerToLf[at + pat.length] : (at + pat.length);
+    for (const [lfStart, lfEnd] of spans) {
         const rawStart = advanceToLf(lfStart);
         const rawEnd = advanceToLf(lfEnd);
         const hitRaw = raw.slice(rawStart, rawEnd);
@@ -112,10 +122,7 @@ export function replaceLiteralText(source, find, replacement, { ignoreCase = fal
         const written = useCrlf ? repLf.replace(/\n/g, '\r\n') : repLf;
         pieces.push(raw.slice(lastRawEnd, rawStart), written);
         lastRawEnd = rawEnd;
-        scan = at + pat.length;
-        matchedAny = true;
     }
-    if (!matchedAny) return raw;
     pieces.push(raw.slice(lastRawEnd));
     return pieces.join('');
 }
@@ -797,6 +804,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchApplyReplace:n=>`批量替换（${n} 处）`, batchApplyDelete:n=>`批量删除（${n} 处）`,
             batchSummaryEmpty:'输入要查找的文字以预览全聊天命中统计。',
             batchSummaryNone:'当前范围内没有命中楼层。',
+            batchSummaryOutOfRange:(sel,matched)=>`已勾选 ${sel} 楼均不在当前范围内（范围内另有 ${matched} 楼命中），请点「清空勾选」或调整范围。`,
+            batchSummarySelNoHit:(sel,matched)=>`当前范围内已勾选的 ${sel} 楼无命中（范围内另有 ${matched} 楼命中），请点「清空勾选」或改选命中楼层。`,
             batchSummary:(floors,hits,sel)=>sel>0
                 ? `已勾选 ${sel} 楼中命中 ${floors} 楼（共 ${hits} 处）`
                 : `范围内共命中 ${floors} 楼（共 ${hits} 处，未勾选则处理全部命中）`,
@@ -830,6 +839,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchApplyReplace:n=>`Replace (${n})`, batchApplyDelete:n=>`Delete (${n})`,
             batchSummaryEmpty:'Enter text to find for a full-chat match preview.',
             batchSummaryNone:'No matching floors in the current range.',
+            batchSummaryOutOfRange:(sel,matched)=>`All ${sel} selected floor(s) are outside the current range (${matched} other matched floor(s) in range). Click "Clear" or adjust the range.`,
+            batchSummarySelNoHit:(sel,matched)=>`None of the ${sel} selected floor(s) in range matched (${matched} other matched floor(s) in range). Click "Clear" or select matched floors.`,
             batchSummary:(floors,hits,sel)=>sel>0
                 ? `${floors} matched among ${sel} selected (${hits} occurrences)`
                 : `${floors} matched floors in range (${hits} occurrences; none checked = all matched)`,
@@ -1044,12 +1055,13 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         batchReplace.rows = 2;
         batchReplace.placeholder = w().batchReplacePh;
         batchReplace.setAttribute('aria-label',w().batchReplacePh);
-        const onBatchInput = () => {
+        batchFind.addEventListener('input',()=>{
             clearTimeout(searchTimer);
             searchTimer = setTimeout(()=>{ render(); },80);
-        };
-        batchFind.addEventListener('input',onBatchInput);
-        batchReplace.addEventListener('input',onBatchInput);
+        });
+        batchReplace.addEventListener('input',()=>{
+            updateBatchUi(computeBatchPlan());
+        });
         batchInputs.append(batchFind,batchReplace);
 
         const batchOpts = element('div','ywh-batch-opts');
@@ -1115,6 +1127,9 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             refreshNotice=undefined;
             snapshot=null;
             draft=null;
+            undo=null;
+            selectedFloors.clear();
+            syncUndoButton();
             hideSource(false);
             opener?.focus?.({preventScroll:true});
         });
@@ -1193,11 +1208,17 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     function updateBatchUi(plan) {
         if (!batchPanel) return;
         const isDelete = !batchReplace.value;
-        batchSummaryEl.classList.toggle('ywh-summary-err', !plan.range.valid);
+        const outOfRangeWarn = plan.range.valid && Boolean(plan.find) && plan.selectedCount > 0 && plan.selectedInRangeCount === 0 && plan.matched.length > 0;
+        const selNoHitWarn = plan.range.valid && Boolean(plan.find) && plan.selectedInRangeCount > 0 && !plan.targets.length && plan.matched.length > 0;
+        batchSummaryEl.classList.toggle('ywh-summary-err', !plan.range.valid || outOfRangeWarn || selNoHitWarn);
         if (!plan.range.valid) {
             batchSummaryEl.textContent = w().rangeBad;
         } else if (!plan.find) {
             batchSummaryEl.textContent = w().batchSummaryEmpty;
+        } else if (outOfRangeWarn) {
+            batchSummaryEl.textContent = w().batchSummaryOutOfRange(plan.selectedCount, plan.matched.length);
+        } else if (selNoHitWarn) {
+            batchSummaryEl.textContent = w().batchSummarySelNoHit(plan.selectedInRangeCount, plan.matched.length);
         } else if (!plan.targets.length) {
             batchSummaryEl.textContent = w().batchSummaryNone;
         } else {
@@ -1546,6 +1567,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             limit=100;
             undo=null;
             draft=null;
+            selectedFloors.clear();
+            syncUndoButton();
         }
         waiting=true;
         if (!snapshot || refreshNotice !== undefined) say(w().loading);

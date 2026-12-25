@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.705';
+const PLUGIN_VERSION = '1.46.706';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -1499,7 +1499,11 @@ function wrNormMap(rawLine) {
     return { norm, starts, ends };
 }
 
-function applyGiantParagraphRule(text, targetNorm, replacement) {
+function wrTrimH(s) {
+    return s.replace(/^[ \t]+|[ \t]+$/g, '');
+}
+
+function applyLinearParagraphRule(text, targetNorm, replacement) {
     const repLf = String(replacement ?? '').replace(/\r\n?/g, '\n');
     const wholeCrlf = text.includes('\r\n') && !text.replaceAll('\r\n', '').includes('\n');
     const recs = [];
@@ -1510,9 +1514,7 @@ function applyGiantParagraphRule(text, targetNorm, replacement) {
         const hasCr = nl > pos && text.charCodeAt(nl - 1) === 13;
         const contentEnd = hasCr ? nl - 1 : nl;
         const rawLine = text.slice(pos, contentEnd);
-        const trimL = rawLine.length - rawLine.trimStart().length;
-        const trimR = rawLine.trimEnd().length;
-        const trimmed = rawLine.slice(trimL, trimR);
+        const trimmed = wrTrimH(rawLine);
         recs.push({
             start: pos,
             rawLine,
@@ -1538,9 +1540,16 @@ function applyGiantParagraphRule(text, targetNorm, replacement) {
     } else {
         const firstPat = targetNorm[0];
         const lastPat = targetNorm[targetNorm.length - 1];
+        let minNextRawStart = 0;
         for (let i = 0; i < recs.length; i++) {
             const firstRec = recs[i];
-            if (!firstRec.norm || !firstRec.norm.endsWith(firstPat)) continue;
+            if (!firstRec.norm) continue;
+            const firstMap = wrNormMap(firstRec.rawLine);
+            const trimEndNorm = firstMap.norm.replace(/[ \t]+$/g, '');
+            const fIdx = trimEndNorm.length - firstPat.length;
+            if (fIdx < 0 || trimEndNorm.slice(fIdx) !== firstPat) continue;
+            const rawStart = firstRec.start + firstMap.starts[fIdx];
+            if (rawStart < minNextRawStart) continue;
             let j = i + 1;
             let ok = true;
             for (let k = 1; k < targetNorm.length - 1; k++) {
@@ -1551,17 +1560,13 @@ function applyGiantParagraphRule(text, targetNorm, replacement) {
             if (!ok) continue;
             while (j < recs.length && !recs[j].norm) j++;
             if (j >= recs.length || !recs[j].norm.startsWith(lastPat)) continue;
-            const firstMap = wrNormMap(firstRec.rawLine);
-            const trimEndNorm = firstMap.norm.trimEnd();
-            const fIdx = trimEndNorm.length - firstPat.length;
-            if (fIdx < 0 || trimEndNorm.slice(fIdx) !== firstPat) continue;
             const lastMap = wrNormMap(recs[j].rawLine);
-            const leadTrim = lastMap.norm.length - lastMap.norm.trimStart().length;
+            const leadTrim = lastMap.norm.length - lastMap.norm.replace(/^[ \t]+/g, '').length;
             if (lastMap.norm.slice(leadTrim, leadTrim + lastPat.length) !== lastPat) continue;
-            const rawStart = firstRec.start + firstMap.starts[fIdx];
             const rawEnd = recs[j].start + lastMap.ends[leadTrim + lastPat.length - 1];
             spans.push([rawStart, rawEnd]);
-            i = j;
+            minNextRawStart = rawEnd;
+            i = j - 1;
         }
     }
     if (!spans.length) return text;
@@ -1581,19 +1586,9 @@ function applyParagraphRule(text, find, replacement) {
     const raw = String(text ?? '');
     const findLf = String(find ?? '').replace(/\r\n?/g, '\n');
     if (!findLf || !raw) return raw;
-    const lines = findLf.split('\n').map(l => l.trim()).filter(Boolean);
+    const lines = findLf.split('\n').map(wrTrimH).filter(Boolean);
     if (!lines.length) return replaceLiteralPreservingEol(raw, find, replacement);
-    if (findLf.length > 16000) {
-        return applyGiantParagraphRule(raw, lines.map(l => l.replace(/[ \t]+/g, ' ')), replacement);
-    }
-    const esc = seg => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pat = lines
-        .map(line => line.split(/[ \t]+/).map(esc).join('[ \\t]+'))
-        .join('[ \\t]*\\r?\\n(?:[ \\t]*\\r?\\n)*[ \\t]*');
-    const re = new RegExp(pat, 'g');
-    const repLf = String(replacement ?? '').replace(/\r\n?/g, '\n');
-    const wholeCrlf = raw.includes('\r\n') && !raw.replaceAll('\r\n', '').includes('\n');
-    return raw.replace(re, match => (wholeCrlf || match.includes('\r\n')) ? repLf.replace(/\n/g, '\r\n') : repLf);
+    return applyLinearParagraphRule(raw, lines.map(l => l.replace(/[ \t]+/g, ' ')), replacement);
 }
 
 function applySingleRule(r, text, ignoreEnabled = false) {
@@ -16472,7 +16467,7 @@ function renderWordReplaceRows() {
             <textarea class="wr-find" data-idx="${i}" rows="${rowCnt}" placeholder="${t('wrFind')}" style="flex:1 1 130px;min-width:0;resize:vertical;min-height:28px;line-height:1.4">${textareaEscape(r.find)}</textarea>
             <span style="margin-top:4px;flex:none">→</span>
             <textarea class="wr-replace" data-idx="${i}" rows="${rowCnt}" placeholder="${t('wrReplace')}" style="flex:1 1 130px;min-width:0;resize:vertical;min-height:28px;line-height:1.4">${textareaEscape(r.replace)}</textarea>
-            <select class="wr-mode" data-idx="${i}" style="width:62px;flex:none">
+            <select class="wr-mode" data-idx="${i}" style="width:auto;min-width:74px;flex:none">
               <option value="simple" ${mode === 'simple' ? 'selected' : ''}>${t('wrSimple')}</option>
               <option value="paragraph" ${mode === 'paragraph' ? 'selected' : ''}>${t('wrParagraph')}</option>
               <option value="regex" ${mode === 'regex' ? 'selected' : ''}>${t('wrRegex')}</option>
