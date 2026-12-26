@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.710';
+const PLUGIN_VERSION = '1.46.711';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -20521,7 +20521,15 @@ eventSource.on(event_types.GENERATION_ENDED, function () {
     if (streamGotToken || manualStopClicked || lastGenManuallyStopped ||
         snap.scope.seq!==seqEnded || snap.scope.chat!==chatEnded || snap.scope.chatKey!==keyEnded) {
         if (rerollRequestFailure) {
-            ywTracePatch({ outcome: streamGotToken ? '拦截:已收token' : (manualStopClicked || lastGenManuallyStopped) ? '拦截:手停' : '拦截:会话变更' }, seqEnded);
+            const tr = ywTraceCurrent(seqEnded);
+            const outcome = (manualStopClicked || lastGenManuallyStopped)
+                ? '拦截:手停'
+                : (__genStopSeq === seqEnded && !tr?.tok)
+                    ? '拦截:__genStopSeq'
+                    : streamGotToken
+                        ? '拦截:已收token'
+                        : '拦截:会话变更';
+            ywTracePatch({ outcome }, seqEnded);
         }
         return;
     }
@@ -20533,7 +20541,17 @@ eventSource.on(event_types.GENERATION_ENDED, function () {
             if (rerollRequestFailure && !rerollFiredThisGen) ywTracePatch({ outcome: '拦截:宿主忙超时' }, seqEnded);
             return;
         }
-        if (streamGotToken || autoStopTriggered || __genStartedDryRun) return;
+        if (autoStopTriggered || __genStartedDryRun) return;
+        if (__genStopSeq === seqEnded && !ywTraceCurrent(seqEnded)?.tok) {
+            if (rerollRequestFailure && !rerollFiredThisGen) {
+                ywTracePatch({ outcome: (manualStopClicked || lastGenManuallyStopped) ? '拦截:手停' : '拦截:__genStopSeq' }, seqEnded);
+            }
+            return;
+        }
+        if (streamGotToken) {
+            if (rerollRequestFailure && !rerollFiredThisGen) ywTracePatch({ outcome: '拦截:已收token' }, seqEnded);
+            return;
+        }
         if (chatEnded?.at(-1)!==endedTail || endedTail?.mes!==endedText || endedTail?.swipe_id!==endedSwipe) return;
         if (genStartSeq !== seqEnded) return;                        
         const now = rerollScope();
@@ -22052,7 +22070,12 @@ function ywHealthReport(includeAddons) {
     if (settings.rerollLockOn) clues.push('自动重Roll已锁定（rerollLockOn=开）');
     if (autoRerollCount >= (settings.autoRerollLimit || 1)) clues.push('自动重Roll已达连续上限(' + autoRerollCount + '/' + settings.autoRerollLimit + ')');
     if (apiPoolDiag?.enabled && apiPoolDiag.cooldownLeftSec > 0) clues.push('API池处于20秒冷却中（剩余' + apiPoolDiag.cooldownLeftSec + '秒）');
-    const latestBlocked = [...ywRerollTrace].reverse().find(tr => String(tr.outcome || '').startsWith('拦截:'));
+    let latestBlocked = null;
+    for (let i = ywRerollTrace.length - 1; i >= 0; i--) {
+        const out = String(ywRerollTrace[i]?.outcome || '');
+        if (out === '完成清零') break;
+        if (out.startsWith('拦截:')) { latestBlocked = ywRerollTrace[i]; break; }
+    }
     if (latestBlocked) clues.push('最近存在重Roll拦截（HTTP=' + latestBlocked.http + ' · ' + latestBlocked.outcome + '）');
     const traceLines = ywRerollTrace.length
         ? ywRerollTrace.map(tr => {

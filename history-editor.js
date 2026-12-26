@@ -1,4 +1,4 @@
-export const HISTORY_EDITOR_VERSION = '1.2.1';
+export const HISTORY_EDITOR_VERSION = '1.2.2';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
@@ -1071,11 +1071,9 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     function create() {
         if (!doc.getElementById('yw-history-css')) {
             const link = element('link');
-    
+            link.id = 'yw-history-css';
             link.rel = 'stylesheet';
-    
             link.href = new URL('./history-editor.css?v=' + HISTORY_EDITOR_VERSION,import.meta.url).href;
-    
             doc.head.appendChild(link);
         }
         dialog = element('dialog','yw-history');

@@ -1082,6 +1082,10 @@ dialog.yw-history .ywh-source-hit {
     dialog.yw-history .ywh-floor {
         padding: 7px 9px 8px;
     }
+    dialog.yw-history .ywh-name {
+        flex: 1 1 64px;
+        min-width: 56px;
+    }
     dialog.yw-history .ywh-list {
         gap: 6px;
         padding-top: 8px;
