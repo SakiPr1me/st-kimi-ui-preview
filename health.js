@@ -508,16 +508,24 @@ export function bindHealth(scope, snapshot, enabled, opts = {}) {
         last=[];area.value='';result.hidden=true;run.textContent='生成诊断报告';
         setStatus('');
     }
-    function report(lines=last){
+    let reportSeq = 0;
+    async function report(lines=last){
         if(!scope.alive())return;
+        const seq = ++reportSeq;
         try {
-            const snap = snapshot(addons.checked);
+            const raw = snapshot(addons.checked);
+            const snap = raw && typeof raw.then === 'function' ? await raw : raw;
+            if(!scope.alive() || seq !== reportSeq)return;
             const snapLines = Array.isArray(snap) ? snap : (Array.isArray(snap?.lines) ? snap.lines : []);
             area.value=[...snapLines,...lines].join('\n');
             result.hidden=false;
             if(lines.length)run.textContent='刷新概况（保留采样）';
             setStatus(lines.length?'采样与概况已合入同一份报告，可直接复制。':'诊断报告已生成，确认无隐私后再复制分享。');
-        } catch {clear(); setStatus('读取状态失败，请等聊天加载完成再试。');}
+        } catch {
+            if(!scope.alive() || seq !== reportSeq)return;
+            clear();
+            setStatus('读取状态失败，请等聊天加载完成再试。');
+        }
     }
     run.onclick=()=>report();
     get('clear').onclick=clear;

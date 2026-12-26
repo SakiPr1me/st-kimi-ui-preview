@@ -1,4 +1,4 @@
-import { healthMarkup, bindHealth, measureStart, measureEnd } from './health.js?b=1.46.693';
+import { healthMarkup, bindHealth, measureStart, measureEnd } from './health.js?b=1.46.712';
 import * as ywHostExtensions from '../../../extensions.js';
 import { connectMessageHost, captureMessage, currentMessage, writeMessages } from './message-writes.js?b=1.46.643';
 import { createRegexBridge, matches as ywDisplayRule, contextControls, bindContextControls, trimCustomContextMessages, normalizeCustomContextRules, stripCustomTagsOutsideProtected, shieldDisplayNotes } from './regex-bridge.js?b=1.46.707';
@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.711';
+const PLUGIN_VERSION = '1.46.712';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -9640,6 +9640,8 @@ function ywSetNsfwMaster(want) {
 let ywChainInjectionState = null;
 let ywInjectionPanelSync = null;
 let ywVertexSupportState = 'idle';
+let ywVertexSupportVersion = null;
+let ywVertexSupportProtocol = null;
 const YW_VERTEX_COMPONENT_VERSION = 5;
 let ywVertexSupportCheck = null;
 let ywVertexInstallerPromise = null;
@@ -9728,12 +9730,18 @@ function ywCheckVertexSupport(force = false) {
             const response = await originalFetch.call(window, vertexSupportHealth, {
                 cache: 'no-store', headers: getRequestHeaders(), signal: controller.signal,
             });
-            if (response.status === 404) return 'missing';
-            if (!response.ok) return 'unavailable';
+            if (response.status === 404) { ywVertexSupportVersion = null; ywVertexSupportProtocol = null; return 'missing'; }
+            if (!response.ok) { ywVertexSupportVersion = null; ywVertexSupportProtocol = null; return 'unavailable'; }
             const body = await response.json();
+            const verNum = Number(body?.componentVersion);
+            const protoNum = Number(body?.protocol);
+            ywVertexSupportVersion = Number.isFinite(verNum) ? verNum : null;
+            ywVertexSupportProtocol = Number.isFinite(protoNum) ? protoNum : null;
             if (!body?.ok || body.component !== 'yuwen-vertex' || body.protocol !== 1 || body.multiRegion !== true) return 'incompatible';
             return Number(body.componentVersion) >= YW_VERTEX_COMPONENT_VERSION ? 'ready' : 'update';
         } catch {
+            ywVertexSupportVersion = null;
+            ywVertexSupportProtocol = null;
             return 'unavailable';
         } finally { clearTimeout(timer); }
     })().then(state => {
@@ -19033,7 +19041,7 @@ ${(settings.clinePriority && settings.clinePriority.length ? settings.clinePrior
         saveSettingsDebounced();
     });
     mountEditionPicker(document.getElementById(extensionName + '_library'));
-    bindHealth(panelScope, ywHealthReport, () => !!settings.enabled, { isStreaming: () => !!getYuwenDiagnostics().stream });
+    bindHealth(panelScope, ywHealthReportAsync, () => !!settings.enabled, { isStreaming: () => !!getYuwenDiagnostics().stream });
     const p1TabButtons = Array.from(panelScope.panel.querySelectorAll('.yw-p1-tab[data-p1-tab]'));
     const p1Panes = Array.from(panelScope.panel.querySelectorAll('.yw-p1-pane[data-p1-pane]'));
     const selectP1Tab = (tabKey) => {
@@ -22000,6 +22008,130 @@ function ywReadingHealth(chat, list) {
     return lines;
 }
 
+function ywDiagSanitizeLabel(val, maxLen = 60, fallback = '未知') {
+    const s = String(val ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+    if (!s) return fallback;
+    if (/https?:\/\/|wss?:\/\/|\bsk-[a-z0-9_-]{8,}|\bAIza[a-z0-9_-]{12,}|\bBearer\s+\S+/i.test(s)) return '[已脱敏]';
+    return s.length > maxLen ? s.slice(0, maxLen) + '…' : s;
+}
+function ywDiagEndpointKind(source, customUrl, reverseProxy) {
+    const raw = String(source === 'custom' ? (customUrl || reverseProxy || '') : (reverseProxy || '')).trim();
+    if (!raw) return '官方直连';
+    try {
+        const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+        const h = String(u.hostname || '').toLowerCase();
+        if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '0.0.0.0') return '本地回环';
+        if (/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(h)) return '局域网反代';
+        return '自定义反代(已配)';
+    } catch {
+        return '自定义反代(已配)';
+    }
+}
+function ywDiagActiveModel(source) {
+    try {
+        const o = oai_settings || {};
+        const map = {
+            vertexai: o.vertexai_model,
+            makersuite: o.google_model,
+            custom: o.custom_model,
+            openai: o.openai_model,
+            claude: o.claude_model,
+            openrouter: o.openrouter_model,
+            deepseek: o.deepseek_model,
+            moonshot: o.moonshot_model,
+            mistralai: o.mistralai_model,
+            groq: o.groq_model,
+            xai: o.xai_model,
+            perplexity: o.perplexity_model,
+        };
+        const raw = map[source] || runtimeModelName || '';
+        return ywDiagSanitizeLabel(raw, 64, '未知');
+    } catch { return '未知'; }
+}
+function ywDiagVertexSummary() {
+    if (window.__TAURITAVERN__) return 'TT端不适用';
+    const exp = '期望v' + YW_VERTEX_COMPONENT_VERSION;
+    const ver = ywVertexSupportVersion !== null ? ('v' + ywVertexSupportVersion) : 'v?';
+    const labels = {
+        ready: '已就绪(' + ver + '/' + exp + ')',
+        update: '需升级(' + ver + '/' + exp + ')',
+        missing: '未安装(' + exp + ')',
+        incompatible: '不兼容(' + ver + '/' + exp + ')',
+        unavailable: '不可用(' + exp + ')',
+        checking: '检测中(' + exp + ')',
+        idle: '未检测(' + exp + ')',
+    };
+    return labels[ywVertexSupportState] || ('未知(' + exp + ')');
+}
+function ywDiagTagSequence(rawText) {
+    const raw = typeof rawText === 'string' ? rawText : '';
+    if (!raw.trim()) return '无AI楼原文';
+    const masked = typeof autoStopMaskCode === 'function' ? autoStopMaskCode(raw) : raw;
+    const re = /<(\/?)(think|thinking|reasoning|yuwen|content|talk|mutter|Danmaku|extra|small_theater_1|small_theater_2|zy|history_summary|todo|status)\b[^>]*>/gi;
+    const items = [];
+    const openStack = [];
+    let m;
+    while ((m = re.exec(masked)) !== null) {
+        const isClose = m[1] === '/';
+        const name = m[2].toLowerCase();
+        if (!isClose) {
+            const node = { name, state: '未闭合' };
+            items.push(node);
+            openStack.push(node);
+        } else {
+            let matched = -1;
+            for (let i = openStack.length - 1; i >= 0; i--) {
+                if (openStack[i].name === name) { matched = i; break; }
+            }
+            if (matched >= 0) {
+                openStack[matched].state = '✓';
+                openStack.splice(matched, 1);
+            } else {
+                items.push({ name, state: '孤立闭' });
+            }
+        }
+        if (items.length >= 24) break;
+    }
+    if (!items.length) return '无结构标签';
+    const shown = items.slice(0, 12).map(it => '<' + it.name + '>' + it.state);
+    return shown.join(' → ') + (items.length > 12 ? ' …(共' + items.length + '段)' : '');
+}
+function ywDiagContextSummary() {
+    const ctx = settings.ywContext || {};
+    const legacyTheater = ctx.theater;
+    const fmt = (v) => {
+        if (v === undefined || v === null || v === '' || v === 'auto') return '跟随';
+        if (v === 'keep') return '全留';
+        if (v === 'off') return '不发';
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 ? ('近' + n + '轮') : String(v);
+    };
+    const t1 = ctx.theater1 !== undefined ? ctx.theater1 : legacyTheater;
+    const t2 = ctx.theater2 !== undefined ? ctx.theater2 : legacyTheater;
+    const customN = Array.isArray(settings.ywContextCustomTags)
+        ? settings.ywContextCustomTags.filter(r => r && r.enabled !== false && String(r.tag || '').trim()).length
+        : 0;
+    return '正文=' + fmt(ctx.body)
+        + ' 思考=' + fmt(ctx.think)
+        + ' 弹幕=' + fmt(ctx.danmaku)
+        + ' HTML剧场=' + fmt(ctx.extra)
+        + ' 随机剧场=' + fmt(t1)
+        + ' 固定剧场=' + fmt(t2)
+        + ' 碎碎念=' + fmt(ctx.mutter)
+        + ' ｜ 自定义标签 ' + customN + '条';
+}
+async function ywHealthReportAsync(includeAddons) {
+    try {
+        if (!window.__TAURITAVERN__ && ywVertexSupportState === 'idle') {
+            await Promise.race([
+                ywCheckVertexSupport(false).catch(() => false),
+                new Promise(r => setTimeout(r, 1200)),
+            ]);
+        }
+    } catch {}
+    return ywHealthReport(includeAddons);
+}
+
 function ywHealthReport(includeAddons) {
     const d=getYuwenDiagnostics(), h=d.health;
     const list=ST_Script.chat || [], chat=document.getElementById('chat');
@@ -22057,6 +22189,38 @@ function ywHealthReport(includeAddons) {
     if (beauty.multiFolio) clues.push('检测到多份画卷');
     if (beauty.suspect) clues.push('最近楼存在未确认显示的美化标签');
     if (docNodes >= 15000) clues.push('整页 DOM 节点偏多(' + docNodes + ')');
+    const apiSource = (() => { try { return String(oai_settings?.chat_completion_source || '未知'); } catch { return '未知'; } })();
+    const apiMain = (() => { try { return String(ST_Script.main_api || '未知'); } catch { return '未知'; } })();
+    const apiModel = ywDiagActiveModel(apiSource);
+    const apiStreamOn = (() => { try { return oai_settings?.stream_openai !== false; } catch { return true; } })();
+    const apiEndpointKind = (() => { try { return ywDiagEndpointKind(apiSource, oai_settings?.custom_url, oai_settings?.reverse_proxy); } catch { return '未知'; } })();
+    const presetTitle = (() => { try { return ywDiagSanitizeLabel(getCurrentPresetName(), 60, '未知'); } catch { return '未知'; } })();
+    const vertexSummary = ywDiagVertexSummary();
+    const lastAiMsg = (() => {
+        for (let i = list.length - 1; i >= 0; i--) {
+            if (list[i] && !list[i].is_user && !list[i].is_system) return list[i];
+        }
+        return null;
+    })();
+    const lastAiTagSeq = ywDiagTagSequence(lastAiMsg?.mes || '');
+    const streamingFpsVal = (() => {
+        try {
+            const v = power_user?.streaming_fps ?? oai_settings?.streaming_fps;
+            return Number.isFinite(Number(v)) ? String(Math.round(Number(v))) : '默认';
+        } catch { return '默认'; }
+    })();
+    const injectModesTxt = (() => {
+        try {
+            const ms = effectiveInjectModes(apiModel);
+            return ms.length ? ms.join('+') : '无';
+        } catch { return '未知'; }
+    })();
+    const contextSummaryLine = ywDiagContextSummary();
+    if (d.enabled && settings.autoStopEnabled && !apiStreamOn) clues.push('流式输出已关闭（自动截断与流式折叠不会触发）');
+    if (d.enabled && settings.vertexRegionEnabled && apiSource === 'vertexai' && !window.__TAURITAVERN__
+        && (ywVertexSupportState === 'missing' || ywVertexSupportState === 'update' || ywVertexSupportState === 'incompatible')) {
+        clues.push('Vertex多区已开但组件状态为 ' + vertexSummary);
+    }
     const apiPoolDiag = (() => { try { return typeof window.__apiPoolDiagnostics === 'function' ? window.__apiPoolDiagnostics() : null; } catch { return null; } })();
     const hostSwipeState = (() => { try { return String(window.SillyTavern?.getContext?.()?.swipe?.state?.() || 'none'); } catch { return '未知'; } })();
     const streamProcState = (() => {
@@ -22091,6 +22255,12 @@ function ywHealthReport(includeAddons) {
         '余温工具箱 v'+PLUGIN_VERSION+' · '+d.host+' '+d.hostVersion,
         browser+' ｜ '+(navigator.maxTouchPoints?'触屏':'非触屏')+' ｜ '+innerWidth+'×'+innerHeight+' ｜ DPR '+(Number(window.devicePixelRatio)||1).toFixed(2),
         ...(clues.length ? ['【速判线索】'+clues.join('；')] : []),
+        '【模型、预设与截断注入】',
+        '预设 '+presetTitle+' ｜ API '+apiMain+'/'+apiSource+' ｜ 模型 '+apiModel+' ｜ 流式 '+yn(apiStreamOn)+' ｜ 端点 '+apiEndpointKind,
+        '注入 目标='+(settings.injectTarget||'无')+' 模式='+injectModesTxt+' 思考='+(settings.reasoningEffort||'默认')+'/'+(settings.geminiThinkingLevel||'默认')+' ｜ Vertex组件 '+vertexSummary,
+        '自动截断 '+yn(settings.autoStopEnabled)+' ｜ 起始='+ywDiagSanitizeLabel(settings.autoStopFrom,36,'全文')+' ｜ 标记='+ywDiagSanitizeLabel(settings.autoStopMarker,24,'未设')+' ｜ 需成对='+yn(settings.autoStopNeedPair)+' ｜ 帧率='+streamingFpsVal,
+        '最近AI楼标签顺序 '+lastAiTagSeq,
+        '上下文管理 '+contextSummaryLine,
         '【总控台与样式表】',
         '皮肤 '+(ccRoot?.dataset.ywccSkin||settings.controlCenter?.skin||'B')+' ｜ 色彩模式 '+(settings.controlCenter?.themeMode||'light')+' ｜ 实际主题 '+(ccRoot?.dataset.ywccTheme||'未挂载'),
         '整页节点 '+docNodes+' ｜ 活跃样式表 '+styleCount+' ｜ 主样式 '+sheetInfo('kimi-settings-style')+' ｜ 缩进样式 '+sheetInfo('kimi-indent-style')+' ｜ 总控台 '+sheetInfo('ywcc-style')+' ｜ 画境 '+sheetInfo('yw-gallery-css'),
