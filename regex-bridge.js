@@ -371,13 +371,17 @@ const contextSlots = new Map([
     ['只保留1轮备忘录','memo'],
     ['不发送mutter','mutter'],
 ]);
-const combinedKeys=['danmaku','theater','extra'];
+const combinedKeys=['danmaku','extra','theater1','theater2'];
 const roundChoices=['1','2','3','5','10'];
 const contextRows=[
-    ['body','正文'],['scene','开幕场记'],['weather','天气与题记'],
-    ['danmaku','弹幕'],['choice','推进选项'],['events','世界支线'],
-    ['memo','备忘录与提醒'],['theater','小剧场'],['extra','番外'],['mutter','碎碎念'],
+    ['body','正文','<content>'],['scene','开幕场记','<scene>'],['weather','天气与题记','<scene> 内天气/题记'],
+    ['danmaku','弹幕','<Danmaku>'],['choice','推进选项','<choice>'],['events','世界支线','<Events>'],
+    ['memo','备忘录与提醒','<todo> / <remind>'],['extra','HTML剧场','<extra>'],
+    ['theater1','随机小剧场','<small_theater_1>'],['theater2','固定小剧场','<small_theater_2>'],['mutter','碎碎念','<mutter>'],
 ];
+const OFFICIAL_CONTEXT_TAGS = new Set([
+    'content','scene','danmaku','choice','events','todo','remind','extra','small_theater_1','small_theater_2','mutter',
+]);
 const CUSTOM_TAG_BLOCKLIST = new Set([
     // Standard HTML5 structural, formatting, media & form elements
     'html','head','body','title','base','link','meta','style','script','noscript','template','slot',
@@ -402,7 +406,10 @@ export function normalizeCustomContextTag(raw) {
         return { ok: false, error: '标签名仅支持中英文、数字、下划线、冒号或连字符' };
     }
     if (CUSTOM_TAG_BLOCKLIST.has(clean.toLowerCase())) {
-        return { ok: false, error: `<${clean}> 属于原生 HTML 或余温内置模块，请用上方官方项，勿作为自定义标签` };
+        const msg = OFFICIAL_CONTEXT_TAGS.has(clean.toLowerCase())
+            ? `<${clean}> 属于余温内置模块，请直接在上方官方项设置（支持单独选「最近 X 轮」），勿在自定义区重复添加`
+            : `<${clean}> 属于原生 HTML 或余温内置标签，请勿作为自定义裁剪标签`;
+        return { ok: false, error: msg };
     }
     return { ok: true, tag: clean };
 }
@@ -768,9 +775,10 @@ export function trimCustomContextMessages(messages, rawRules) {
 }
 
 function contextMode(prefs,key){
-    const v=prefs?.[key];
+    let v=prefs?.[key];
+    if(v===undefined && (key==='theater1' || key==='theater2'))v=prefs?.theater;
     if(v==='keep' || v==='omit')return v;
-    if(roundChoices.includes(v) && key!=='mutter' && !combinedKeys.includes(key))return v;
+    if(roundChoices.includes(v) && key!=='mutter')return v;
     return 'auto';
 }
 function contextDefaultShort(rule){
@@ -788,8 +796,10 @@ function contextKey(r){
 // protects fenced code blocks / <pre> / <code> consistently on both sync and batch paths, while
 // default 'auto' mode stays 100% on TT Worker. The private-use sentinel never matches user text.
 const TT_CTX_SYNC_TRIM = ['\uE000{{//yw_ctx_sync}}\uE001'];
-function contextCopy(r,findRegex,minDepth,tt){
-    return {...r,disabled:false,placement:[2],trimStrings:tt?TT_CTX_SYNC_TRIM.slice():[],findRegex,minDepth,maxDepth:null};
+function contextCopy(r,findRegex,minDepth,tt,idSuffix){
+    const copy={...r,disabled:false,placement:[2],trimStrings:tt?TT_CTX_SYNC_TRIM.slice():[],findRegex,minDepth,maxDepth:null};
+    if(idSuffix && typeof r.id==='string' && r.id)copy.id=r.id+'::yw_'+idSuffix;
+    return copy;
 }
 const combinedSafeBranches = {
     2: '((?<!\\x60)<Danmaku>(?!\\x60)(?:(?!<\\/?Danmaku>|<\\/?(?:content|scene)\\b)[\\s\\S])*?<\\/Danmaku>)',
@@ -801,23 +811,41 @@ const safeContextSources = new Set();
 function contextRule(r,key,prefs,tt){
     if(key==='combined'){
         // This exact official alternation has nine branches, no inner '|'.
-        // Keep its single matching pass, and upgrade explicit module branches to
-        // non-crossing patterns so unclosed tags can never swallow <content>/<scene>.
+        // Keep its original rule untouched when all four managed modules are 'auto'.
+        // When overridden, split active branches by target minDepth (null = omit all,
+        // 2*N = keep latest N rounds) while preserving non-crossing & code-block safety.
         // Leading (?:) keeps top-level alternatives=1 so TT gatedReplace never specialises away safeContextMatcher.
         if(!combinedKeys.some(k=>contextMode(prefs,k)!=='auto'))return;
         const pieces=r.findRegex.slice(1,-3).split('|');
         if(pieces.length!==9 || !r.findRegex.endsWith('/gm'))return;
-        const keys=[null,null,'danmaku',null,null,'extra',null,'theater','theater'];
-        const selected=[];
+        const keys=[null,null,'danmaku',null,null,'extra',null,'theater1','theater2'];
+        const baseDepth=(r.minDepth!=null && Number.isInteger(r.minDepth) && r.minDepth>0)?r.minDepth:null;
+        const buckets=new Map();
+        const pushBranch=(depth,branch)=>{
+            let arr=buckets.get(depth);
+            if(!arr){arr=[];buckets.set(depth,arr);}
+            arr.push(branch);
+        };
         for(let i=0;i<pieces.length;i++){
             const mode=keys[i]?contextMode(prefs,keys[i]):'auto';
-            const active=mode==='auto' ? !r.disabled : mode==='omit';
-            if(active)selected.push(combinedSafeBranches[i] || pieces[i]);
+            if(mode==='keep')continue;
+            const branch=combinedSafeBranches[i] || pieces[i];
+            if(mode==='auto'){
+                if(!r.disabled)pushBranch(baseDepth,branch);
+            }else if(mode==='omit'){
+                pushBranch(null,branch);
+            }else if(roundChoices.includes(mode)){
+                pushBranch(2*Number(mode),branch);
+            }
         }
-        if(!selected.length)return null;
-        const combinedSrc='/(?:)(?:'+selected.join('|')+')/gm';
-        safeContextSources.add(combinedSrc);
-        return contextCopy(r,combinedSrc,null,tt);
+        if(!buckets.size)return null;
+        const depths=Array.from(buckets.keys()).sort((a,b)=>(a===null?-1:b===null?1:a-b));
+        const copies=depths.map((depth,idx)=>{
+            const combinedSrc='/(?:)(?:'+buckets.get(depth).join('|')+')/gm';
+            safeContextSources.add(combinedSrc);
+            return contextCopy(r,combinedSrc,depth,tt,idx===0 && depth===null?'':'d'+(depth===null?'all':depth));
+        });
+        return copies.length===1?copies[0]:copies;
     }
     const mode=contextMode(prefs,key);
     if(mode==='auto')return;
@@ -854,10 +882,10 @@ export function contextControls(prefs, customList){
     const customRules = normalizeCustomContextRules(customList);
     return '<details class="yw-mini-grp" data-yw-context style="min-width:0">'+
         '<summary class="yw-mini-hd" style="cursor:pointer">上下文管理</summary>'+
-        '<p class="kimi-hint">只调整发给 AI 的历史回复，聊天记录和预设保持原样。每轮按一问一答计算，续写和群聊以酒馆深度为准。</p>'+
-        '<div style="display:grid;gap:8px;min-width:0">'+contextRows.map(([key,label])=>{
+        '<p class="kimi-hint">默认「跟随预设」不接管，按预设原有正则开关生效；改选其它项才在发给 AI 前临时覆盖对应官方正则（不改原预设与聊天记录）。三大剧场已拆分，均支持单独选「最近 X 轮」。</p>'+
+        '<div style="display:grid;gap:8px;min-width:0">'+contextRows.map(([key,label,tagHint])=>{
             const value=contextMode(prefs,key);
-            return '<label style="display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,42%);align-items:center;gap:6px;margin:0"><span>'+label+
+            return '<label style="display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,42%);align-items:center;gap:6px;margin:0"><span'+(tagHint?' title="'+escapeAttr(tagHint)+'"':'')+'>'+label+
                 '</span><select data-yw-context-key="'+key+'" style="box-sizing:border-box;width:100%;min-width:0;margin:0">'+
                 ['auto','keep','omit',...roundChoices].filter(v=>contextMode({[key]:v},key)===v).map(v=>
                     '<option value="'+v+'"'+(v===value?' selected':'')+'>'+(labels[v]||'最近 '+v+' 轮')+'</option>').join('')+
@@ -867,8 +895,8 @@ export function contextControls(prefs, customList){
         '<p class="kimi-hint" data-yw-context-note role="status"></p>'+
         '<button type="button" class="menu_button" data-yw-context-reset style="width:auto;max-width:100%;margin:4px 0 8px">官方项全部跟随预设</button>'+
         '<div data-yw-custom-tags-box style="border-top:1px dashed rgba(128,128,128,.28);padding-top:8px;margin-top:4px;display:grid;gap:6px;min-width:0">'+
-        '<div style="font-size:12px;font-weight:600">自定义标签裁剪（全局生效 · 角色卡专属模块）</div>'+
-        '<p class="kimi-hint" style="margin:0">随工具箱全局生效（跨角色卡与预设），填模块标签名即可，自动跳过代码块、注释与思维链内示例，仅裁剪真实 AI 历史回复。</p>'+
+        '<div style="font-size:12px;font-weight:600">自定义标签裁剪（全局生效 · 角色卡/第三方模块）</div>'+
+        '<p class="kimi-hint" style="margin:0">在预设正则与上方官方项之后追加裁剪（只删不恢复；若原正则已删该标签，需先关掉原正则再由这里按轮数管），自动跳过代码块、注释与思维链。</p>'+
         '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0">'+
         '<input type="text" class="text_pole" data-yw-ctag-input placeholder="如 status 或 状态栏" style="flex:1 1 110px;min-width:0;margin:0" />'+
         '<select data-yw-ctag-mode style="flex:0 0 auto;min-width:86px;margin:0">'+customModeOptions('omit')+'</select>'+
@@ -982,6 +1010,11 @@ export function bindContextControls(box,settings,bridge,save){
         const k=e.target.dataset.ywContextKey,v=e.target.value;
         if(!bridge.contextKeys().has(k)||contextMode({[k]:v},k)!==v){refresh();return;}
         const next={...settings.ywContext};
+        if((k==='theater1' || k==='theater2') && next.theater!==undefined){
+            const sibling=k==='theater1'?'theater2':'theater1';
+            if(next[sibling]===undefined)next[sibling]=next.theater;
+            delete next.theater;
+        }
         if(v==='auto')delete next[k];else next[k]=v;
         settings.ywContext=next;
         refresh();save();
@@ -1037,7 +1070,8 @@ function ruleOverlay(deps,compatible,busy,tt){
                 if(slot){
                     const copy=contextRule(r,slot,pref.ywContext,tt);
                     if(copy!==undefined){
-                        if(copy)out.push(copy);
+                        if(Array.isArray(copy))out.push(...copy);
+                        else if(copy)out.push(copy);
                         continue;
                     }
                 }

@@ -1,8 +1,8 @@
 import { healthMarkup, bindHealth, measureStart, measureEnd } from './health.js?b=1.46.693';
 import * as ywHostExtensions from '../../../extensions.js';
 import { connectMessageHost, captureMessage, currentMessage, writeMessages } from './message-writes.js?b=1.46.643';
-import { createRegexBridge, matches as ywDisplayRule, contextControls, bindContextControls, trimCustomContextMessages, normalizeCustomContextRules, stripCustomTagsOutsideProtected, shieldDisplayNotes } from './regex-bridge.js?b=1.46.653';
-import { recoverOfficial, directDisplay, extraPage, bindExtraPages } from './presentation.js?b=1.46.660';
+import { createRegexBridge, matches as ywDisplayRule, contextControls, bindContextControls, trimCustomContextMessages, normalizeCustomContextRules, stripCustomTagsOutsideProtected, shieldDisplayNotes } from './regex-bridge.js?b=1.46.707';
+import { recoverOfficial, directDisplay, extraPage, bindExtraPages } from './presentation.js?b=1.46.707';
 import { supported as isSupportedYwPanel, preparePanelStyles, decodeNativePayload, refreshPanelTypography, stopPanelTypography, buildNativeMountHtml, formatPanelBlocks, createPanelHost, mountNativePanels, releaseClosedPanels } from './native-panels.js?b=1.46.660';
 import { extension_settings } from "../../../extensions.js";
 import { canUseVertexSupportRequest, isLegacyVertexSupportModel, vertexSupportHealth, vertexSupportGenerate, loadVertexInstallers } from "./yuwen-vertex-ui.js?b=v1.46.634";
@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.706';
+const PLUGIN_VERSION = '1.46.707';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";

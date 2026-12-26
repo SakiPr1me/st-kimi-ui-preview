@@ -1,4 +1,4 @@
-import { matches } from './regex-bridge.js?b=1.46.628';
+import { matches } from './regex-bridge.js?b=1.46.707';
 import { wrapperPass, encodeNativePayload, decodeNativePayload } from './native-panels.js?b=1.46.660';
 
 const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
