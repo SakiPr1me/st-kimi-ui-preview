@@ -1,4 +1,4 @@
-export const HISTORY_EDITOR_VERSION = '1.2.0';
+export const HISTORY_EDITOR_VERSION = '1.2.1';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
@@ -784,16 +784,18 @@ export function historyParagraphs(text) {
 export function createHistoryEditor({ access, doc = document, events, eventSource, renderMarkup, language = () => 'zh', theme }) {
     const words = {
         zh: {
-            title:'历史记录修改', hint:'按当前预设、工具箱上下文管理与状态栏设置显示发送时保留的楼层文字。双击一段即可改；长聊天可点「收起长楼」或输入楼号秒跳。',
+            title:'历史记录修改', hint:'按当前预设、工具箱上下文管理与状态栏设置显示发送时保留的楼层文字。双击一段即可改；勾选「AI楼层/用户楼层」可过滤显示与批量操作范围，所有勾选项会自动记忆。',
             helpTip:'查看说明',
             search:'搜索文字、角色或 #楼号', close:'关闭', undo:'撤销修改', maximize:'最大化', restore:'还原大小',
+            filterAi:'AI楼层', filterUser:'用户楼层',
+            noRoleSelected:'请至少勾选「AI楼层」或「用户楼层」。',
             showEmpty:'显示隐藏楼层', includeRaw:'搜原文', includeRawTip:'顶部搜索框同时检索每楼隐藏的完整原文', matchInSource:line=>'原文第 '+line+' 行', empty:'没有符合条件的楼层。', noChat:'打开一段聊天后即可查看。', loading:'正在整理历史…',
             sortDesc:'↓ 最新', sortAsc:'↑ 最早', sortTip:'切换最新楼在前 / 最早楼在前',
             foldAll:'收起长楼', unfoldAll:'展开全部', foldTip:'长楼折叠为 3 行预览，方便快速划动',
             expandFloor:'展开全文', collapseFloor:'收起',
             jumpPh:'跳 #楼号', jumpGo:'跳', jumpTop:'到顶部', jumpBottom:'到底部',
             jumpNotFound:id=>`未找到 #${id} 楼（共 0 处匹配或超出楼层范围）。`,
-            jumpFilteredOut:id=>`#${id} 楼被当前搜索或筛选隐藏了，清空搜索/范围即可查看。`,
+            jumpFilteredOut:id=>`#${id} 楼被当前筛选（搜索/AI与用户楼层/楼层范围）隐藏了，调整上方选项即可查看。`,
             restoredAt:id=>`已回到上次浏览位置 #${id} 楼`,
             charsShort:n=>n>=1000?(n/1000).toFixed(1)+'k字':n+'字',
             count:(n,total)=>n+'/'+total+' 楼', more:'继续显示', nothing:'发送时没有保留文字', hidden:'酒馆已隐藏', technical:'工具消息',
@@ -828,16 +830,18 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             selectFloor:id=>`选择 #${id} 楼`,
         },
         en: {
-            title:'Edit chat history', hint:'Review retained text under current preset & context settings. Double-click a paragraph to edit, fold long floors, or jump by #floor.',
+            title:'Edit chat history', hint:'Review retained text under current preset & context settings. Double-click a paragraph to edit; AI/User checkboxes filter both the list and batch operations, and options are remembered.',
             helpTip:'Help',
             search:'Search text, names, or #floor', close:'Close', undo:'Undo edit', maximize:'Maximize', restore:'Restore size',
+            filterAi:'AI floors', filterUser:'User floors',
+            noRoleSelected:'Select at least "AI floors" or "User floors".',
             showEmpty:'Show hidden floors', includeRaw:'Search source', includeRawTip:'Also search hidden full raw source in the top search box', matchInSource:line=>'Source line '+line, empty:'No matching floors.', noChat:'Open a chat to see its history.', loading:'Reading history…',
             sortDesc:'↓ Newest', sortAsc:'↑ Oldest', sortTip:'Toggle newest-first / oldest-first order',
             foldAll:'Fold long', unfoldAll:'Expand all', foldTip:'Clamp floors to 3-line previews for fast scrolling',
             expandFloor:'Expand', collapseFloor:'Fold',
             jumpPh:'Jump #', jumpGo:'Go', jumpTop:'Top', jumpBottom:'Bottom',
             jumpNotFound:id=>`Floor #${id} not found.`,
-            jumpFilteredOut:id=>`Floor #${id} is hidden by current search or filter.`,
+            jumpFilteredOut:id=>`Floor #${id} is hidden by current search, role, or floor range filter.`,
             restoredAt:id=>`Restored last position: #${id}`,
             charsShort:n=>n>=1000?(n/1000).toFixed(1)+'k':String(n),
             count:(n,total)=>n+'/'+total+' floors', more:'Show more', nothing:'No text retained for sending', hidden:'Hidden by Tavern', technical:'Tool message',
@@ -877,7 +881,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     const viewMemory = new Map();
     const expandedFloors = new Set();
     let reader, sourcePanel, sourceStatus, sourceScroll, sourceOpener;
-    let dialog, list, search, rangeInput, status, tally, all, includeRaw, undoButton, snapshot, draft, undo, epoch = 0, limit = 100, waiting = false, saving = false;
+    let dialog, list, search, rangeInput, status, tally, includeAi, includeUser, all, includeRaw, undoButton, snapshot, draft, undo, epoch = 0, limit = 100, waiting = false, saving = false;
     let helpButton, helpBox, sortButton, foldButton, jumpInput;
     let sortDesc = true, foldLong = false, pendingRestoreChatId = null, lastRenderedRows = [];
     let batchToggleButton, batchPanel, batchFind, batchReplace, batchScope, batchIgnoreCase, batchOnlyHit, batchSelectAllBtn, batchClearSelBtn, batchSummaryEl, batchApplyBtn;
@@ -886,6 +890,83 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     let opener, refreshNotice, refreshTimer = null, searchTimer = null;
     const view = doc.defaultView;
     const fieldHeightKey = 'yw-history-editor-height';
+    const prefsStorageKey = 'yw-history-editor-prefs';
+    const viewsStorageKey = 'yw-history-editor-views';
+    const defaultPrefs = {
+        includeAi: true,
+        includeUser: false,
+        includeRaw: false,
+        showEmpty: false,
+        sortDesc: true,
+        foldLong: false,
+        batchOpen: false,
+        batchScope: 'filtered',
+        batchIgnoreCase: false,
+        batchOnlyHit: false,
+        maximized: false,
+    };
+    function loadPrefs() {
+        try {
+            const raw = view.localStorage.getItem(prefsStorageKey);
+            if (!raw) return { ...defaultPrefs };
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return { ...defaultPrefs };
+            return {
+                includeAi: typeof parsed.includeAi === 'boolean' ? parsed.includeAi : defaultPrefs.includeAi,
+                includeUser: typeof parsed.includeUser === 'boolean' ? parsed.includeUser : defaultPrefs.includeUser,
+                includeRaw: typeof parsed.includeRaw === 'boolean' ? parsed.includeRaw : defaultPrefs.includeRaw,
+                showEmpty: typeof parsed.showEmpty === 'boolean' ? parsed.showEmpty : defaultPrefs.showEmpty,
+                sortDesc: typeof parsed.sortDesc === 'boolean' ? parsed.sortDesc : defaultPrefs.sortDesc,
+                foldLong: typeof parsed.foldLong === 'boolean' ? parsed.foldLong : defaultPrefs.foldLong,
+                batchOpen: typeof parsed.batchOpen === 'boolean' ? parsed.batchOpen : defaultPrefs.batchOpen,
+                batchScope: parsed.batchScope === 'raw' ? 'raw' : 'filtered',
+                batchIgnoreCase: typeof parsed.batchIgnoreCase === 'boolean' ? parsed.batchIgnoreCase : defaultPrefs.batchIgnoreCase,
+                batchOnlyHit: typeof parsed.batchOnlyHit === 'boolean' ? parsed.batchOnlyHit : defaultPrefs.batchOnlyHit,
+                maximized: typeof parsed.maximized === 'boolean' ? parsed.maximized : defaultPrefs.maximized,
+            };
+        } catch { return { ...defaultPrefs }; }
+    }
+    const prefs = loadPrefs();
+    sortDesc = prefs.sortDesc;
+    foldLong = prefs.foldLong;
+    batchOpen = prefs.batchOpen;
+    function savePrefs() {
+        prefs.includeAi = includeAi ? Boolean(includeAi.checked) : prefs.includeAi;
+        prefs.includeUser = includeUser ? Boolean(includeUser.checked) : prefs.includeUser;
+        prefs.includeRaw = includeRaw ? Boolean(includeRaw.checked) : prefs.includeRaw;
+        prefs.showEmpty = all ? Boolean(all.checked) : prefs.showEmpty;
+        prefs.sortDesc = Boolean(sortDesc);
+        prefs.foldLong = Boolean(foldLong);
+        prefs.batchOpen = Boolean(batchOpen);
+        prefs.batchScope = batchScope?.value === 'raw' ? 'raw' : 'filtered';
+        prefs.batchIgnoreCase = batchIgnoreCase ? Boolean(batchIgnoreCase.checked) : prefs.batchIgnoreCase;
+        prefs.batchOnlyHit = batchOnlyHit ? Boolean(batchOnlyHit.checked) : prefs.batchOnlyHit;
+        prefs.maximized = dialog ? dialog.classList.contains('ywh-maximized') : prefs.maximized;
+        try { view.localStorage.setItem(prefsStorageKey, JSON.stringify(prefs)); } catch { /* Storage is optional. */ }
+    }
+    function loadStoredViews() {
+        try {
+            const raw = view.localStorage.getItem(viewsStorageKey);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return;
+            for (const [chatId, entry] of Object.entries(parsed)) {
+                if (!entry || typeof entry !== 'object') continue;
+                const floorId = Number.isInteger(entry.floorId) && entry.floorId >= 0 ? entry.floorId : null;
+                const scrollTop = Number.isFinite(entry.scrollTop) && entry.scrollTop >= 0 ? entry.scrollTop : 0;
+                viewMemory.set(chatId, { floorId, scrollTop });
+            }
+        } catch { /* Storage is optional. */ }
+    }
+    function saveStoredViews() {
+        try {
+            const entries = Array.from(viewMemory.entries()).slice(-20);
+            const obj = {};
+            for (const [k, v] of entries) obj[k] = { floorId: v.floorId, scrollTop: v.scrollTop };
+            view.localStorage.setItem(viewsStorageKey, JSON.stringify(obj));
+        } catch { /* Storage is optional. */ }
+    }
+    loadStoredViews();
     let fieldHeight = 0, heightTimer = null;
     try { fieldHeight = Number(view.localStorage.getItem(fieldHeightKey)) || 0; } catch { /* Storage is optional. */ }
     function saveFieldHeight() {
@@ -1024,10 +1105,19 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             maximize.title = expanded ? w().restore : w().maximize;
             maximize.setAttribute('aria-label',maximize.title);
             maximize.setAttribute('aria-pressed',String(expanded));
+            savePrefs();
         },'ywh-maximize');
-        maximize.title = w().maximize;
-        maximize.setAttribute('aria-label',w().maximize);
-        maximize.setAttribute('aria-pressed','false');
+        if (prefs.maximized) {
+            dialog.classList.add('ywh-maximized');
+            maximize.textContent = '\u2921';
+            maximize.title = w().restore;
+            maximize.setAttribute('aria-label',w().restore);
+            maximize.setAttribute('aria-pressed','true');
+        } else {
+            maximize.title = w().maximize;
+            maximize.setAttribute('aria-label',w().maximize);
+            maximize.setAttribute('aria-pressed','false');
+        }
         head.append(titleBadge,heading,helpButton,maximize,closeButton);
         const tools = element('div','ywh-tools');
         search = element('input','ywh-search');
@@ -1043,19 +1133,21 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchPanel.hidden = !batchOpen;
             batchToggleButton.classList.toggle('ywh-active',batchOpen);
             batchToggleButton.setAttribute('aria-expanded',String(batchOpen));
+            savePrefs();
             if (batchOpen && !batchFind.value) {
                 const q = search.value;
                 if (q && !/^#\d+$/.test(q.trim())) batchFind.value = q;
             }
             render();
         },'ywh-batch-toggle');
-        batchToggleButton.setAttribute('aria-expanded','false');
+        batchToggleButton.classList.toggle('ywh-active',batchOpen);
+        batchToggleButton.setAttribute('aria-expanded',String(batchOpen));
         undoButton = button(w().undo,undoEdit);
         tools.append(search,batchToggleButton,undoButton);
         const filters = element('div','ywh-filters');
-        const toggle = (label, callback) => {
-            const wrapper = element('label');
-            const input = element('input');
+        const toggle = (label, callback, cls = '') => {
+            const wrapper = element('label', cls ? cls + '-lbl' : '');
+            const input = element('input', cls);
             input.type = 'checkbox';
             input.addEventListener('change',callback);
             wrapper.append(input,element('span','',label));
@@ -1063,12 +1155,18 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             return input;
         };
         const changeFilter = control => {
-            if (confirmDiscard()) { draft=null; list.scrollTop=0; render(); }
+            if (confirmDiscard()) { draft=null; list.scrollTop=0; savePrefs(); render(); }
             else control.checked = !control.checked;
         };
-        includeRaw = toggle(w().includeRaw,()=>changeFilter(includeRaw));
+        includeAi = toggle(w().filterAi,()=>changeFilter(includeAi),'ywh-filter-ai');
+        includeAi.checked = prefs.includeAi;
+        includeUser = toggle(w().filterUser,()=>changeFilter(includeUser),'ywh-filter-user');
+        includeUser.checked = prefs.includeUser;
+        includeRaw = toggle(w().includeRaw,()=>changeFilter(includeRaw),'ywh-filter-raw');
+        includeRaw.checked = prefs.includeRaw;
         includeRaw.parentElement.title = w().includeRawTip;
-        all = toggle(w().showEmpty,()=>changeFilter(all));
+        all = toggle(w().showEmpty,()=>changeFilter(all),'ywh-filter-hidden');
+        all.checked = prefs.showEmpty;
         rangeInput = element('input','ywh-range');
         rangeInput.type = 'text';
         rangeInput.placeholder = w().rangePh;
@@ -1080,6 +1178,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         sortButton = button(w().sortDesc,()=>{
             sortDesc = !sortDesc;
             syncNavButtons();
+            savePrefs();
             limit = 100;
             list.scrollTop = 0;
             render();
@@ -1089,6 +1188,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             foldLong = !foldLong;
             expandedFloors.clear();
             syncNavButtons();
+            savePrefs();
             render();
         },'ywh-nav-btn ywh-fold-btn');
         foldButton.title = w().foldTip;
@@ -1113,7 +1213,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         filters.append(rangeInput,sortButton,foldButton,jumpBox,tally);
 
         batchPanel = element('section','ywh-batch');
-        batchPanel.hidden = true;
+        batchPanel.hidden = !batchOpen;
         const batchInputs = element('div','ywh-batch-inputs');
         batchFind = element('textarea','ywh-batch-input ywh-batch-find');
         batchFind.rows = 2;
@@ -1143,8 +1243,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const optRaw = element('option','',w().scopeRaw);
         optRaw.value = 'raw';
         batchScope.append(optFiltered,optRaw);
-        batchScope.value = 'filtered';
-        batchScope.addEventListener('change',()=>render());
+        batchScope.value = prefs.batchScope;
+        batchScope.addEventListener('change',()=>{ savePrefs(); render(); });
         scopeWrap.append(batchScope);
         scopeField.append(scopeLbl,scopeWrap);
 
@@ -1158,8 +1258,10 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             return inp;
         };
         batchOpts.append(scopeField);
-        batchIgnoreCase = batchCheck(w().ignoreCase,'ywh-batch-icase',()=>render());
-        batchOnlyHit = batchCheck(w().onlyHit,'ywh-batch-only-hit',()=>{ list.scrollTop=0; render(); });
+        batchIgnoreCase = batchCheck(w().ignoreCase,'ywh-batch-icase',()=>{ savePrefs(); render(); });
+        batchIgnoreCase.checked = prefs.batchIgnoreCase;
+        batchOnlyHit = batchCheck(w().onlyHit,'ywh-batch-only-hit',()=>{ savePrefs(); list.scrollTop=0; render(); });
+        batchOnlyHit.checked = prefs.batchOnlyHit;
         const batchSelActs = element('span','ywh-batch-sel-acts');
         batchSelectAllBtn = button(w().selectAllHit,()=>{
             const plan = computeBatchPlan();
@@ -1185,11 +1287,17 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         status.setAttribute('role','status');
         list = element('div','ywh-list');
         let scrollMemRaf = 0;
+        let viewSaveTimer = 0;
+        const scheduleSaveViews = () => {
+            if (viewSaveTimer) return;
+            viewSaveTimer = setTimeout(()=>{ viewSaveTimer = 0; saveStoredViews(); }, 350);
+        };
         list.addEventListener('scroll',()=>{
             if (scrollMemRaf) return;
             scrollMemRaf = view.requestAnimationFrame(()=>{
                 scrollMemRaf = 0;
                 rememberViewPosition();
+                scheduleSaveViews();
             });
         },{ passive:true });
         panel.append(head,helpBox,tools,filters,batchPanel,status,list);
@@ -1201,7 +1309,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
         view.addEventListener('pagehide',saveFieldHeight);
         dialog.addEventListener('close',()=>{
-            rememberViewPosition();
+            rememberViewPosition(undefined, true);
+            savePrefs();
             fieldResize.disconnect();
             saveFieldHeight();
             ++epoch;
@@ -1244,18 +1353,15 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         }
         return null;
     }
-    function rememberViewPosition(explicitFloorId) {
+    function rememberViewPosition(explicitFloorId, persistNow = false) {
         if (!snapshot?.id || !list) return;
         const prev = viewMemory.get(snapshot.id);
         let floorId = Number.isInteger(explicitFloorId) ? explicitFloorId : detectTopVisibleFloorId();
         let scrollTop = dialog?.open && list.clientHeight > 0 ? list.scrollTop : (prev?.scrollTop ?? 0);
         if (floorId === null && prev && Number.isInteger(prev.floorId)) floorId = prev.floorId;
-        viewMemory.set(snapshot.id, {
-            floorId,
-            scrollTop,
-            sortDesc,
-            foldLong,
-        });
+        viewMemory.delete(snapshot.id);
+        viewMemory.set(snapshot.id, { floorId, scrollTop });
+        if (persistNow) saveStoredViews();
     }
     function flashFloorElement(el) {
         if (!el) return;
@@ -1281,7 +1387,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const el = list.querySelector(`article.ywh-floor[data-floor="${floorId}"]`);
         if (!el) return false;
         el.scrollIntoView({ block: align, behavior: 'auto' });
-        rememberViewPosition(floorId);
+        rememberViewPosition(floorId, true);
         if (!quiet) {
             flashFloorElement(el);
             say('');
@@ -1324,8 +1430,17 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             '  '+hit.before,element('mark','',hit.text),hit.after);
         return snippet;
     }
+    function roleMatches(row) {
+        if (!row) return false;
+        if (row.isUser) return Boolean(includeUser?.checked);
+        return Boolean(includeAi?.checked);
+    }
+    function noRoleSelected() {
+        return !includeAi?.checked && !includeUser?.checked;
+    }
     function batchTextFor(row, scope) {
         if (!row || row.tool) return '';
+        if (!roleMatches(row)) return '';
         const hidden = !row.parts.length || !row.included;
         if (hidden && !all.checked) return '';
         if (scope === 'raw') return row.raw;
@@ -1338,12 +1453,15 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const ignoreCase = Boolean(batchIgnoreCase?.checked);
         const hitMap = new Map();
         const matched = [];
-        if (!snapshot || !range.valid || !find) {
-            return { range, find, scope, ignoreCase, hitMap, matched, targets: [], totalHits: 0, targetHits: 0, selectedCount: selectedFloors.size };
+        const noRole = noRoleSelected();
+        if (!snapshot || !range.valid || !find || noRole) {
+            return { range, find, scope, ignoreCase, hitMap, matched, targets: [], totalHits: 0, targetHits: 0, selectedCount: selectedFloors.size, selectedInRangeCount: 0, noRole };
         }
         let totalHits = 0;
+        const inRangeIds = new Set();
         for (const row of snapshot.rows) {
-            if (row.tool || !range.matches(row.id)) continue;
+            if (row.tool || !range.matches(row.id) || !roleMatches(row)) continue;
+            inRangeIds.add(row.id);
             const hay = batchTextFor(row, scope);
             if (!hay) continue;
             const hits = countLiteralMatches(hay, find, { ignoreCase });
@@ -1355,12 +1473,12 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         }
         const selectedInRange = [];
         for (const id of selectedFloors) {
-            if (range.matches(id)) selectedInRange.push(id);
+            if (inRangeIds.has(id)) selectedInRange.push(id);
         }
         const useSelection = selectedFloors.size > 0;
         const targets = useSelection ? matched.filter(item => selectedFloors.has(item.row.id)) : matched;
         const targetHits = targets.reduce((sum, item) => sum + item.hits, 0);
-        return { range, find, scope, ignoreCase, hitMap, matched, targets, totalHits, targetHits, selectedCount: selectedFloors.size, selectedInRangeCount: selectedInRange.length };
+        return { range, find, scope, ignoreCase, hitMap, matched, targets, totalHits, targetHits, selectedCount: selectedFloors.size, selectedInRangeCount: selectedInRange.length, noRole: false };
     }
     function syncUndoButton() {
         if (!undoButton) return;
@@ -1371,11 +1489,13 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     function updateBatchUi(plan) {
         if (!batchPanel) return;
         const isDelete = !batchReplace.value;
-        const outOfRangeWarn = plan.range.valid && Boolean(plan.find) && plan.selectedCount > 0 && plan.selectedInRangeCount === 0 && plan.matched.length > 0;
-        const selNoHitWarn = plan.range.valid && Boolean(plan.find) && plan.selectedInRangeCount > 0 && !plan.targets.length && plan.matched.length > 0;
-        batchSummaryEl.classList.toggle('ywh-summary-err', !plan.range.valid || outOfRangeWarn || selNoHitWarn);
+        const outOfRangeWarn = plan.range.valid && !plan.noRole && Boolean(plan.find) && plan.selectedCount > 0 && plan.selectedInRangeCount === 0 && plan.matched.length > 0;
+        const selNoHitWarn = plan.range.valid && !plan.noRole && Boolean(plan.find) && plan.selectedInRangeCount > 0 && !plan.targets.length && plan.matched.length > 0;
+        batchSummaryEl.classList.toggle('ywh-summary-err', !plan.range.valid || plan.noRole || outOfRangeWarn || selNoHitWarn);
         if (!plan.range.valid) {
             batchSummaryEl.textContent = w().rangeBad;
+        } else if (plan.noRole) {
+            batchSummaryEl.textContent = w().noRoleSelected;
         } else if (!plan.find) {
             batchSummaryEl.textContent = w().batchSummaryEmpty;
         } else if (outOfRangeWarn) {
@@ -1390,8 +1510,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         batchApplyBtn.textContent = isDelete ? w().batchApplyDelete(plan.targetHits) : w().batchApplyReplace(plan.targetHits);
         batchApplyBtn.classList.toggle('ywh-primary', !isDelete);
         batchApplyBtn.classList.toggle('ywh-destructive', isDelete);
-        batchApplyBtn.disabled = saving || waiting || !plan.range.valid || !plan.find || plan.targetHits === 0;
-        batchSelectAllBtn.disabled = saving || waiting || !plan.range.valid || !plan.matched.length;
+        batchApplyBtn.disabled = saving || waiting || !plan.range.valid || plan.noRole || !plan.find || plan.targetHits === 0;
+        batchSelectAllBtn.disabled = saving || waiting || !plan.range.valid || plan.noRole || !plan.matched.length;
         batchClearSelBtn.disabled = saving || waiting || selectedFloors.size === 0;
     }
     function render() {
@@ -1405,9 +1525,10 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const floor = /^#(\d+)$/.exec(query);
         const pattern = floor ? null : searchPattern(query);
         const rows = [];
-        if (plan.range.valid) {
+        if (plan.range.valid && !plan.noRole) {
             for (const row of snapshot.rows) {
                 if (draft?.row === row) { rows.push({row, batchHits: plan.hitMap.get(row.id) || 0}); continue; }
+                if (!roleMatches(row)) continue;
                 const hidden = !row.parts.length || !row.included;
                 if (hidden && !all.checked) continue;
                 if (!plan.range.matches(row.id)) continue;
@@ -1428,7 +1549,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         for (const { row,sourceHit,showSnippet,batchHits } of rows.slice(0,limit)) page.append(renderRow(row,sourceHit,showSnippet,batchHits));
         if (rows.length > limit) page.append(button(w().more,()=>{limit+=100;render();},'ywh-more'));
         if (!rows.length) {
-            const emptyMsg = !snapshot.id ? w().noChat : !plan.range.valid ? w().rangeBad : w().empty;
+            const emptyMsg = !snapshot.id ? w().noChat : !plan.range.valid ? w().rangeBad : plan.noRole ? w().noRoleSelected : w().empty;
             page.append(element('p','ywh-empty',emptyMsg));
         }
         list.replaceChildren(page);
@@ -1761,11 +1882,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             snapshot=current;
             const mem = pendingRestoreChatId !== null && pendingRestoreChatId === current.id ? viewMemory.get(current.id) : null;
             pendingRestoreChatId = null;
-            if (mem) {
-                sortDesc = typeof mem.sortDesc === 'boolean' ? mem.sortDesc : true;
-                foldLong = !!mem.foldLong;
-                syncNavButtons();
-            }
+            syncNavButtons();
             render();
             let restoredNote = '';
             if (mem && Number.isInteger(mem.floorId) && mem.floorId >= 0) {
@@ -1844,8 +1961,14 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         syncUndoButton();
         const curSnap = access.capture();
         const saved = curSnap?.id ? viewMemory.get(curSnap.id) : null;
-        sortDesc = saved ? !!saved.sortDesc : true;
-        foldLong = saved ? !!saved.foldLong : false;
+        sortDesc = prefs.sortDesc;
+        foldLong = prefs.foldLong;
+        batchOpen = prefs.batchOpen;
+        if (batchPanel) batchPanel.hidden = !batchOpen;
+        if (batchToggleButton) {
+            batchToggleButton.classList.toggle('ywh-active', batchOpen);
+            batchToggleButton.setAttribute('aria-expanded', String(batchOpen));
+        }
         pendingRestoreChatId = saved ? curSnap.id : null;
         syncNavButtons();
         if (jumpInput) jumpInput.value = '';

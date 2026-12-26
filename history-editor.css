@@ -305,10 +305,11 @@ dialog.yw-history .ywh-help-pop[hidden] {
     display: none;
 }
 
-/* ---------- 通用控件抗宿主覆盖 ---------- */
+/* ---------- 通用控件抗宿主覆盖（含 ST/TT 暗色主题 input[type="text"] !important 防护） ---------- */
 dialog.yw-history button,
 dialog.yw-history .ywh-search,
 dialog.yw-history .ywh-range,
+dialog.yw-history .ywh-jump-input,
 dialog.yw-history .ywh-field,
 dialog.yw-history .ywh-batch-input,
 dialog.yw-history .ywh-batch-scope {
@@ -320,6 +321,34 @@ dialog.yw-history .ywh-batch-scope {
     font: inherit;
     text-shadow: none;
     transition: border-color 0.16s var(--ywh-ease), background-color 0.16s var(--ywh-ease), box-shadow 0.16s var(--ywh-ease), color 0.16s var(--ywh-ease);
+}
+dialog.yw-history input.ywh-search,
+dialog.yw-history input.ywh-range,
+dialog.yw-history input.ywh-jump-input,
+dialog.yw-history textarea.ywh-field,
+dialog.yw-history textarea.ywh-batch-input {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: none !important;
+    background-color: var(--ywh-input-bg) !important;
+    color: var(--ywh-ink) !important;
+    -webkit-text-fill-color: var(--ywh-ink);
+    border: 1px solid var(--ywh-line-strong) !important;
+    box-shadow: none;
+}
+dialog.yw-history input[type="checkbox"] {
+    appearance: auto !important;
+    -webkit-appearance: checkbox !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    filter: none !important;
+}
+dialog.yw-history input[type="checkbox"]::before,
+dialog.yw-history input[type="checkbox"]::after {
+    content: none !important;
+    display: none !important;
 }
 dialog.yw-history button {
     display: inline-flex;
@@ -344,9 +373,9 @@ dialog.yw-history button:disabled {
     cursor: default;
 }
 dialog.yw-history :is(button, input, textarea, select, summary):focus-visible {
-    outline: none;
-    border-color: var(--ywh-accent);
-    box-shadow: 0 0 0 3px var(--ywh-ring);
+    outline: none !important;
+    border-color: var(--ywh-accent) !important;
+    box-shadow: 0 0 0 3px var(--ywh-ring) !important;
 }
 dialog.yw-history :is(.ywh-close, .ywh-maximize) {
     width: 30px;
@@ -439,6 +468,20 @@ dialog.yw-history .ywh-filters input[type="checkbox"] {
     transform: none;
     cursor: pointer;
 }
+dialog.yw-history .ywh-filters label.ywh-filter-ai-lbl,
+dialog.yw-history .ywh-filters label.ywh-filter-user-lbl {
+    padding: 1px 6px;
+    border: 1px solid var(--ywh-line);
+    background: var(--ywh-control);
+    color: var(--ywh-ink);
+    font-weight: 600;
+}
+dialog.yw-history .ywh-filters label.ywh-filter-ai-lbl:has(input:checked),
+dialog.yw-history .ywh-filters label.ywh-filter-user-lbl:has(input:checked) {
+    border-color: var(--ywh-accent-border);
+    background: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+}
 dialog.yw-history .ywh-range {
     flex: 0 1 132px;
     min-width: 96px;
@@ -447,10 +490,11 @@ dialog.yw-history .ywh-range {
     padding: 2px 8px;
     font-size: 11px;
 }
-dialog.yw-history .ywh-range.ywh-invalid {
-    border-color: var(--ywh-danger);
-    background-color: var(--ywh-danger-soft);
-    color: var(--ywh-danger);
+dialog.yw-history input.ywh-range.ywh-invalid {
+    border-color: var(--ywh-danger) !important;
+    background-color: var(--ywh-danger-soft) !important;
+    color: var(--ywh-danger) !important;
+    -webkit-text-fill-color: var(--ywh-danger);
 }
 dialog.yw-history .ywh-nav-btn {
     min-height: 26px;
@@ -576,22 +620,24 @@ dialog.yw-history .ywh-scope-wrap::after {
     transform: translateY(-65%) rotate(45deg);
     pointer-events: none;
 }
-dialog.yw-history .ywh-batch-scope {
-    appearance: none;
-    -webkit-appearance: none;
+dialog.yw-history select.ywh-batch-scope {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background-image: none !important;
     min-height: 29px;
     padding: 0 28px 0 10px;
     font-size: 11.5px;
     font-weight: 650;
     max-width: 100%;
-    border-color: var(--ywh-accent-border);
-    background-color: var(--ywh-accent-soft);
-    color: var(--ywh-accent-ink);
+    border: 1px solid var(--ywh-accent-border) !important;
+    background-color: var(--ywh-accent-soft) !important;
+    color: var(--ywh-accent-ink) !important;
+    -webkit-text-fill-color: var(--ywh-accent-ink);
     cursor: pointer;
 }
-dialog.yw-history .ywh-batch-scope:hover {
-    border-color: var(--ywh-accent);
-    background-color: var(--ywh-control-hover);
+dialog.yw-history select.ywh-batch-scope:hover {
+    border-color: var(--ywh-accent) !important;
+    background-color: var(--ywh-control-hover) !important;
 }
 dialog.yw-history .ywh-batch-scope option {
     background-color: var(--ywh-surface);
@@ -1008,20 +1054,21 @@ dialog.yw-history .ywh-source-hit {
     dialog.yw-history .ywh-filters label {
         order: 1;
     }
-    dialog.yw-history .ywh-tally {
-        order: 2;
-    }
     dialog.yw-history .ywh-range {
-        order: 3;
-        flex: 1 1 110px;
+        order: 2;
+        flex: 1 1 120px;
         min-width: 0;
     }
     dialog.yw-history .ywh-jump-box {
-        order: 4;
+        order: 3;
     }
     dialog.yw-history .ywh-sort-btn,
     dialog.yw-history .ywh-fold-btn {
+        order: 4;
+    }
+    dialog.yw-history .ywh-tally {
         order: 5;
+        margin-inline-start: auto;
     }
     dialog.yw-history .ywh-batch-sel-acts {
         margin-inline-start: 0;
