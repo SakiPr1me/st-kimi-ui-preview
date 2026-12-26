@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.707';
+const PLUGIN_VERSION = '1.46.708';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -11860,6 +11860,12 @@ async function openYwHistory() {
             },
         }),
         events: event_types, eventSource, language: () => settings.language,
+        theme: () => {
+            const ccRoot = document.getElementById('ywcc-root');
+            const skin = ccRoot?.dataset?.ywccSkin || settings.controlCenter?.skin || 'B';
+            const theme = ccRoot?.dataset?.ywccTheme || (settings.controlCenter?.themeMode === 'dark' ? 'dark' : 'light');
+            return { skin, theme };
+        },
         renderMarkup: text => historyMarkdown(text,{
             converter: ST_Script.converter, sanitizer: DOMPurify, encodeTags: power_user.encode_tags,
             fix: power_user.auto_fix_generated_markdown ? fixMarkdown : undefined,

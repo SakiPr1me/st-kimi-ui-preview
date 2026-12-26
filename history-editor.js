@@ -1,4 +1,4 @@
-export const HISTORY_EDITOR_VERSION = '1.1.1';
+export const HISTORY_EDITOR_VERSION = '1.1.2';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
@@ -781,7 +781,7 @@ export function historyParagraphs(text) {
     return parts;
 }
 
-export function createHistoryEditor({ access, doc = document, events, eventSource, renderMarkup, language = () => 'zh' }) {
+export function createHistoryEditor({ access, doc = document, events, eventSource, renderMarkup, language = () => 'zh', theme }) {
     const words = {
         zh: {
             title:'历史记录修改', hint:'按当前预设、工具箱上下文管理与状态栏设置显示发送时保留的楼层文字。双击一段即可改。',
@@ -798,7 +798,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchToggle:'批量替换', rangePh:'楼层范围如 10-30', rangeBad:'楼层范围格式有误（示例：10-30、#5、1, 10-20、10-、-20）。',
             batchFindPh:'查找文字（支持多行长段落，不限字数，保留空格与换行）',
             batchReplacePh:'替换为（留空即删除所查文字，不限字数）',
-            scopeFiltered:'仅发送保留文字', scopeRaw:'整楼原文',
+            scopeLabel:'作用范围', scopeFiltered:'仅修改AI看到的部分', scopeRaw:'修改整楼原文',
             ignoreCase:'不区分大小写', onlyHit:'只看命中楼层', selectAllHit:'全选命中', clearSel:'清空勾选',
             hitBadge:n=>`命中 ${n} 处`,
             batchApplyReplace:n=>`批量替换（${n} 处）`, batchApplyDelete:n=>`批量删除（${n} 处）`,
@@ -813,8 +813,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchConfirmDelete:(floors,hits,scope)=>`确定删除 ${floors} 层楼中的 ${hits} 处命中文字？（作用层：${scope}）`,
             batchDoneReplace:(floors,hits)=>`已批量替换 ${floors} 楼（共 ${hits} 处）。`,
             batchDoneDelete:(floors,hits)=>`已批量删除 ${floors} 楼（共 ${hits} 处）。`,
-            batchSkipped:ids=>` 已跳过 ${ids}（无法安全映射回原文，可切至「整楼原文」处理）。`,
-            batchAllSkipped:ids=>`以下楼层无法安全映射回原文：${ids}，请切换为「整楼原文」再执行。`,
+            batchSkipped:ids=>` 已跳过 ${ids}（无法安全映射回原文，可切至「修改整楼原文」处理）。`,
+            batchAllSkipped:ids=>`以下楼层无法安全映射回原文：${ids}，请切换为「修改整楼原文」再执行。`,
             undoBatch:n=>`撤销批量(${n}楼)`, undoneBatch:n=>`已撤销批量修改（恢复 ${n} 楼）。`,
             selectFloor:id=>`选择 #${id} 楼`,
         },
@@ -833,7 +833,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchToggle:'Batch replace', rangePh:'Floor range e.g. 10-30', rangeBad:'Invalid floor range (e.g. 10-30, #5, 1, 10-20, 10-, -20).',
             batchFindPh:'Find text (unlimited multiline paragraphs, keeps spaces & newlines)',
             batchReplacePh:'Replace with (leave empty to delete matches)',
-            scopeFiltered:'Sent retained text only', scopeRaw:'Full raw source',
+            scopeLabel:'Scope', scopeFiltered:'AI-visible text only', scopeRaw:'Full raw source',
             ignoreCase:'Ignore case', onlyHit:'Matched only', selectAllHit:'Select matched', clearSel:'Clear',
             hitBadge:n=>`${n} match${n===1?'':'es'}`,
             batchApplyReplace:n=>`Replace (${n})`, batchApplyDelete:n=>`Delete (${n})`,
@@ -981,6 +981,9 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const head = element('header','ywh-head');
         const heading = element('h2','ywh-title',w().title);
         heading.id = 'yw-history-title';
+        const titleBadge = element('span','ywh-title-ico');
+        titleBadge.setAttribute('aria-hidden','true');
+        titleBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 8h6"/><path d="M9 12h4"/></svg>';
         const closeButton = button('×',close,'ywh-close');
         closeButton.setAttribute('aria-label',w().close);
         const maximize = button('⤢',()=>{
@@ -993,7 +996,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         maximize.title = w().maximize;
         maximize.setAttribute('aria-label',w().maximize);
         maximize.setAttribute('aria-pressed','false');
-        head.append(heading,maximize,closeButton);
+        head.append(titleBadge,heading,maximize,closeButton);
         const tools = element('div','ywh-tools');
         search = element('input','ywh-search');
         search.type = 'search';
@@ -1065,8 +1068,11 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         batchInputs.append(batchFind,batchReplace);
 
         const batchOpts = element('div','ywh-batch-opts');
+        const scopeField = element('label','ywh-scope-field');
+        const scopeLbl = element('span','ywh-scope-lbl',w().scopeLabel);
+        const scopeWrap = element('span','ywh-scope-wrap');
         batchScope = element('select','ywh-batch-scope');
-        batchScope.setAttribute('aria-label',w().scopeFiltered);
+        batchScope.setAttribute('aria-label',w().scopeLabel);
         const optFiltered = element('option','',w().scopeFiltered);
         optFiltered.value = 'filtered';
         const optRaw = element('option','',w().scopeRaw);
@@ -1074,9 +1080,11 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         batchScope.append(optFiltered,optRaw);
         batchScope.value = 'filtered';
         batchScope.addEventListener('change',()=>render());
+        scopeWrap.append(batchScope);
+        scopeField.append(scopeLbl,scopeWrap);
 
         const batchCheck = (label, cls, cb) => {
-            const wrap = element('label');
+            const wrap = element('label','ywh-opt-chip');
             const inp = element('input',cls);
             inp.type = 'checkbox';
             inp.addEventListener('change',cb);
@@ -1084,9 +1092,10 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             batchOpts.append(wrap);
             return inp;
         };
-        batchOpts.append(batchScope);
+        batchOpts.append(scopeField);
         batchIgnoreCase = batchCheck(w().ignoreCase,'ywh-batch-icase',()=>render());
         batchOnlyHit = batchCheck(w().onlyHit,'ywh-batch-only-hit',()=>{ list.scrollTop=0; render(); });
+        const batchSelActs = element('span','ywh-batch-sel-acts');
         batchSelectAllBtn = button(w().selectAllHit,()=>{
             const plan = computeBatchPlan();
             if (!plan.range.valid) return;
@@ -1097,7 +1106,8 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             selectedFloors.clear();
             render();
         },'ywh-batch-sel-clear');
-        batchOpts.append(batchSelectAllBtn,batchClearSelBtn);
+        batchSelActs.append(batchSelectAllBtn,batchClearSelBtn);
+        batchOpts.append(batchSelActs);
 
         const batchFoot = element('div','ywh-batch-foot');
         batchSummaryEl = element('span','ywh-batch-summary');
@@ -1615,8 +1625,28 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             void refresh(w().lost);
         });
     }
+    function syncSkinTheme() {
+        if (!dialog) return;
+        let skin = 'B', mode = 'light';
+        try {
+            const provided = typeof theme === 'function' ? theme() : null;
+            if (provided && typeof provided === 'object') {
+                if (provided.skin) skin = String(provided.skin);
+                if (provided.theme) mode = String(provided.theme);
+            } else {
+                const cc = doc.getElementById('ywcc-root');
+                if (cc?.dataset?.ywccSkin) skin = cc.dataset.ywccSkin;
+                if (cc?.dataset?.ywccTheme) mode = cc.dataset.ywccTheme;
+            }
+        } catch {}
+        if (!['B','N','C'].includes(skin)) skin = 'B';
+        if (mode !== 'dark') mode = 'light';
+        dialog.dataset.ywccSkin = skin;
+        dialog.dataset.ywccTheme = mode;
+    }
     function open() {
         if (!dialog) create();
+        syncSkinTheme();
         if (dialog.open) return;
         opener=doc.activeElement;
         search.value='';

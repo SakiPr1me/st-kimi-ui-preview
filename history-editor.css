@@ -1,184 +1,858 @@
-.yw-history {
-    --ywh-ink: var(--SmartThemeBodyColor, #e4e5ec);
-    --ywh-muted: color-mix(in srgb, var(--ywh-ink) 68%, transparent);
-    --ywh-base: var(--SmartThemeBlurTintColor, #232530);
-    --ywh-surface: rgb(from var(--ywh-ink) calc(255 - r) calc(255 - g) calc(255 - b));
-    --ywh-line: color-mix(in srgb, var(--ywh-ink) 17%, transparent);
-    --ywh-accent: color-mix(in srgb, var(--SmartThemeQuoteColor, #a6b9ff) 70%, var(--ywh-ink));
-    --ywh-control: color-mix(in srgb, var(--ywh-ink) 6%, transparent);
+/* ==========================================================================
+   余温工具箱 · 历史记录修改（yw-history）
+   与总控台 B/N/C × 浅/暗 6 态琉璃视觉体系保持统一，抗暗色宿主样式污染。
+   ========================================================================== */
+
+dialog.yw-history {
+    /* 默认皮肤 B：琉璃星轨 Pro（浅色晨雾星河玻璃） */
+    --ywh-ink: #171c2e;
+    --ywh-muted: #5f6c8c;
+    --ywh-surface: #edf1fa;
+    --ywh-panel-bg:
+        radial-gradient(62% 42% at 0% 0%, rgba(114, 142, 255, 0.22), transparent 62%),
+        radial-gradient(56% 42% at 100% 6%, rgba(210, 140, 255, 0.18), transparent 60%),
+        radial-gradient(55% 45% at 50% 100%, rgba(92, 214, 235, 0.14), transparent 62%),
+        linear-gradient(180deg, #f3f6fd 0%, #eaeff9 100%);
+    --ywh-card-bg: rgba(255, 255, 255, 0.84);
+    --ywh-card-hover: rgba(255, 255, 255, 0.96);
+    --ywh-head-bg: rgba(255, 255, 255, 0.54);
+    --ywh-input-bg: rgba(255, 255, 255, 0.92);
+    --ywh-control: rgba(85, 102, 242, 0.06);
+    --ywh-control-hover: rgba(85, 102, 242, 0.12);
+    --ywh-line: rgba(74, 96, 168, 0.13);
+    --ywh-line-strong: rgba(74, 96, 168, 0.26);
+    --ywh-accent: #5566f2;
+    --ywh-accent-2: #8a64f6;
+    --ywh-accent-ink: #3f4fd8;
+    --ywh-accent-soft: rgba(85, 102, 242, 0.12);
+    --ywh-accent-border: rgba(85, 102, 242, 0.36);
+    --ywh-on-accent: #ffffff;
+    --ywh-ring: rgba(85, 102, 242, 0.26);
+    --ywh-danger: #d93f4b;
+    --ywh-danger-soft: rgba(217, 63, 75, 0.11);
+    --ywh-danger-border: rgba(217, 63, 75, 0.42);
+    --ywh-shadow: 0 24px 64px rgba(40, 56, 118, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    --ywh-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 3px 12px rgba(55, 76, 145, 0.05);
+    --ywh-radius: 18px;
+    --ywh-radius-card: 12px;
+    --ywh-radius-ctrl: 9px;
+    --ywh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
     box-sizing: border-box;
-    width: min(920px, calc(100vw - 26px));
-    height: min(840px, calc(100dvh - 30px));
+    width: min(920px, calc(100vw - 24px));
+    height: min(840px, calc(100dvh - 28px));
     max-width: none;
     max-height: none;
     padding: 0;
     color: var(--ywh-ink);
-    background: linear-gradient(var(--ywh-base), var(--ywh-base)), var(--ywh-surface, #232530);
-    border: 1px solid var(--ywh-line);
-    border-radius: 14px;
-    box-shadow: 0 15px 50px #0006;
-    font: 500 12px/1.45 system-ui, "Microsoft YaHei UI", sans-serif;
+    background: var(--ywh-panel-bg);
+    background-color: var(--ywh-surface);
+    border: 1px solid var(--ywh-line-strong);
+    border-radius: var(--ywh-radius);
+    box-shadow: var(--ywh-shadow);
+    font: 500 12.5px/1.48 var(--mainFontFamily, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif);
     text-align: start;
+    text-shadow: none;
     overflow: hidden;
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
 }
-.yw-history:is(.ywh-maximized,.ywh-source-open) {
+
+/* 皮肤 B 深色：午夜星云琉璃 */
+dialog.yw-history[data-ywcc-theme="dark"] {
+    color-scheme: dark;
+}
+dialog.yw-history[data-ywcc-skin="B"][data-ywcc-theme="dark"] {
+    --ywh-ink: #eef3ff;
+    --ywh-muted: #8a9bc2;
+    --ywh-surface: #0b1020;
+    --ywh-panel-bg:
+        radial-gradient(62% 38% at 8% 0%, rgba(98, 122, 255, 0.26), transparent 60%),
+        radial-gradient(52% 38% at 96% 8%, rgba(168, 108, 255, 0.20), transparent 58%),
+        radial-gradient(55% 38% at 50% 100%, rgba(56, 196, 214, 0.14), transparent 62%),
+        linear-gradient(180deg, #0d1326 0%, #090d1a 100%);
+    --ywh-card-bg: rgba(21, 29, 52, 0.82);
+    --ywh-card-hover: rgba(29, 40, 70, 0.94);
+    --ywh-head-bg: rgba(16, 22, 42, 0.66);
+    --ywh-input-bg: rgba(13, 19, 36, 0.86);
+    --ywh-control: rgba(134, 156, 255, 0.10);
+    --ywh-control-hover: rgba(134, 156, 255, 0.18);
+    --ywh-line: rgba(154, 178, 255, 0.14);
+    --ywh-line-strong: rgba(146, 170, 255, 0.28);
+    --ywh-accent: #7a8cff;
+    --ywh-accent-2: #b288ff;
+    --ywh-accent-ink: #c6d0ff;
+    --ywh-accent-soft: rgba(122, 140, 255, 0.18);
+    --ywh-accent-border: rgba(140, 158, 255, 0.44);
+    --ywh-on-accent: #ffffff;
+    --ywh-ring: rgba(140, 158, 255, 0.34);
+    --ywh-danger: #ff7b86;
+    --ywh-danger-soft: rgba(255, 107, 122, 0.15);
+    --ywh-danger-border: rgba(255, 123, 134, 0.46);
+    --ywh-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(200, 216, 255, 0.16);
+    --ywh-card-shadow: inset 0 1px 0 rgba(205, 220, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+/* 皮肤 N 浅色：极光胶囊舱 */
+dialog.yw-history[data-ywcc-skin="N"] {
+    --ywh-ink: #11181c;
+    --ywh-muted: #5a6d72;
+    --ywh-surface: #f4f7f8;
+    --ywh-panel-bg:
+        radial-gradient(65% 38% at 100% 0%, rgba(16, 185, 129, 0.12), transparent 58%),
+        radial-gradient(50% 35% at 0% 100%, rgba(56, 189, 248, 0.09), transparent 56%),
+        #f4f7f8;
+    --ywh-card-bg: rgba(255, 255, 255, 0.90);
+    --ywh-card-hover: #ffffff;
+    --ywh-head-bg: rgba(255, 255, 255, 0.64);
+    --ywh-input-bg: #ffffff;
+    --ywh-control: rgba(15, 157, 148, 0.07);
+    --ywh-control-hover: rgba(15, 157, 148, 0.13);
+    --ywh-line: rgba(15, 118, 110, 0.11);
+    --ywh-line-strong: rgba(15, 118, 110, 0.24);
+    --ywh-accent: #0f9d94;
+    --ywh-accent-2: #10b981;
+    --ywh-accent-ink: #0b7a6e;
+    --ywh-accent-soft: rgba(15, 157, 148, 0.12);
+    --ywh-accent-border: rgba(15, 157, 148, 0.36);
+    --ywh-on-accent: #ffffff;
+    --ywh-ring: rgba(15, 157, 148, 0.26);
+    --ywh-radius: 20px;
+    --ywh-radius-card: 14px;
+}
+
+/* 皮肤 N 深色：极光青碧 */
+dialog.yw-history[data-ywcc-skin="N"][data-ywcc-theme="dark"] {
+    --ywh-ink: #ecf7f6;
+    --ywh-muted: #849d9c;
+    --ywh-surface: #0c0f13;
+    --ywh-panel-bg:
+        radial-gradient(60% 34% at 100% 0%, rgba(45, 212, 191, 0.16), transparent 58%),
+        radial-gradient(50% 34% at 0% 100%, rgba(245, 158, 11, 0.09), transparent 55%),
+        linear-gradient(180deg, #10151b 0%, #0b0f13 100%);
+    --ywh-card-bg: rgba(22, 29, 36, 0.86);
+    --ywh-card-hover: rgba(31, 41, 51, 0.96);
+    --ywh-head-bg: rgba(16, 22, 28, 0.68);
+    --ywh-input-bg: rgba(14, 19, 24, 0.88);
+    --ywh-control: rgba(45, 212, 191, 0.10);
+    --ywh-control-hover: rgba(45, 212, 191, 0.17);
+    --ywh-line: rgba(94, 234, 212, 0.13);
+    --ywh-line-strong: rgba(94, 234, 212, 0.26);
+    --ywh-accent: #2dd4bf;
+    --ywh-accent-2: #34d399;
+    --ywh-accent-ink: #79efe0;
+    --ywh-accent-soft: rgba(45, 212, 191, 0.16);
+    --ywh-accent-border: rgba(45, 212, 191, 0.42);
+    --ywh-on-accent: #061816;
+    --ywh-ring: rgba(45, 212, 191, 0.34);
+    --ywh-danger: #ff7b86;
+    --ywh-danger-soft: rgba(255, 107, 122, 0.15);
+    --ywh-danger-border: rgba(255, 123, 134, 0.46);
+    --ywh-shadow: 0 28px 70px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(190, 255, 245, 0.12);
+    --ywh-card-shadow: inset 0 1px 0 rgba(190, 255, 245, 0.08), 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+/* 皮肤 C 浅色：宣纸朱砂竹青 */
+dialog.yw-history[data-ywcc-skin="C"] {
+    --ywh-ink: #2b241e;
+    --ywh-muted: #736456;
+    --ywh-surface: #f6f1e7;
+    --ywh-panel-bg:
+        radial-gradient(80% 42% at 100% 0%, rgba(178, 71, 53, 0.13), transparent 56%),
+        radial-gradient(70% 40% at 0% 100%, rgba(72, 118, 108, 0.12), transparent 56%),
+        #f6f1e7;
+    --ywh-card-bg: rgba(255, 252, 246, 0.88);
+    --ywh-card-hover: #fffdf9;
+    --ywh-head-bg: rgba(255, 250, 242, 0.64);
+    --ywh-input-bg: #fffdf9;
+    --ywh-control: rgba(184, 71, 50, 0.06);
+    --ywh-control-hover: rgba(184, 71, 50, 0.12);
+    --ywh-line: rgba(112, 78, 52, 0.14);
+    --ywh-line-strong: rgba(112, 78, 52, 0.26);
+    --ywh-accent: #b84732;
+    --ywh-accent-2: #d48c46;
+    --ywh-accent-ink: #9c3420;
+    --ywh-accent-soft: rgba(184, 71, 50, 0.12);
+    --ywh-accent-border: rgba(184, 71, 50, 0.36);
+    --ywh-on-accent: #fffdf9;
+    --ywh-ring: rgba(184, 71, 50, 0.25);
+    --ywh-radius: 15px;
+    --ywh-radius-card: 11px;
+}
+
+/* 皮肤 C 深色：暖金朱砂烟墨 */
+dialog.yw-history[data-ywcc-skin="C"][data-ywcc-theme="dark"] {
+    --ywh-ink: #f2eadf;
+    --ywh-muted: #a69787;
+    --ywh-surface: #141110;
+    --ywh-panel-bg:
+        radial-gradient(72% 40% at 100% 0%, rgba(224, 118, 85, 0.20), transparent 58%),
+        radial-gradient(64% 38% at 0% 100%, rgba(76, 140, 126, 0.14), transparent 58%),
+        linear-gradient(180deg, #171412 0%, #100e0d 100%);
+    --ywh-card-bg: rgba(34, 30, 27, 0.86);
+    --ywh-card-hover: rgba(46, 40, 35, 0.96);
+    --ywh-head-bg: rgba(24, 20, 18, 0.72);
+    --ywh-input-bg: rgba(22, 18, 16, 0.88);
+    --ywh-control: rgba(224, 118, 85, 0.10);
+    --ywh-control-hover: rgba(224, 118, 85, 0.18);
+    --ywh-line: rgba(235, 205, 175, 0.13);
+    --ywh-line-strong: rgba(235, 205, 175, 0.26);
+    --ywh-accent: #e07655;
+    --ywh-accent-2: #e8b36b;
+    --ywh-accent-ink: #f4ad90;
+    --ywh-accent-soft: rgba(224, 118, 85, 0.18);
+    --ywh-accent-border: rgba(224, 118, 85, 0.44);
+    --ywh-on-accent: #180f0b;
+    --ywh-ring: rgba(224, 118, 85, 0.34);
+    --ywh-danger: #ff7b86;
+    --ywh-danger-soft: rgba(255, 107, 122, 0.16);
+    --ywh-danger-border: rgba(255, 123, 134, 0.46);
+    --ywh-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 232, 205, 0.12);
+    --ywh-card-shadow: inset 0 1px 0 rgba(255, 232, 205, 0.08), 0 6px 18px rgba(0, 0, 0, 0.26);
+}
+
+dialog.yw-history:is(.ywh-maximized, .ywh-source-open) {
     width: 100vw;
     height: 100dvh;
     margin: auto;
     border: 0;
     border-radius: 0;
 }
-.yw-history::backdrop { background: #10131a66; backdrop-filter: blur(3px); }
-.yw-history *, .yw-history *::before, .yw-history *::after { box-sizing: border-box; }
-.yw-history :is(.ywh-panel,.ywh-source) { display: flex; flex-direction: column; height: 100%; }
-.yw-history :is(.ywh-panel,.ywh-source)[hidden] { display: none; }
-.yw-history .ywh-head { display: flex; align-items: center; gap: 5px; padding: 9px 17px 0; }
-.yw-history:is(.ywh-maximized,.ywh-source-open) .ywh-head { padding-top: max(9px, env(safe-area-inset-top)); }
-.yw-history .ywh-title { margin: 0; flex: 1; font-size: 16px; line-height: 1.25; font-weight: 690; }
-.yw-history .ywh-hint { margin: 0; color: var(--ywh-muted); font-size: 11px; line-height: 1.45; }
-.yw-history .ywh-panel > .ywh-hint { padding: 2px 17px 0; }
-.yw-history .ywh-tools { display: flex; gap: 6px; align-items: center; padding: 7px 17px 0; }
-.yw-history button, .yw-history .ywh-search, .yw-history .ywh-range, .yw-history .ywh-field, .yw-history .ywh-batch-input, .yw-history .ywh-batch-scope {
-    margin: 0;
-    border: 1px solid var(--ywh-line);
-    border-radius: 6px;
-    color: var(--ywh-ink);
-    background: var(--ywh-control);
-    font: inherit;
+dialog.yw-history::backdrop {
+    background: rgba(12, 16, 28, 0.48);
+    backdrop-filter: blur(5px);
 }
-.yw-history button { min-height: 26px; padding: 2px 7px; font-size: 11px; cursor: pointer; white-space: nowrap; }
-.yw-history button:hover:not(:disabled) { background: color-mix(in srgb, var(--ywh-ink) 13%, transparent); }
-.yw-history button:disabled { opacity: .47; cursor: default; }
-.yw-history :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--ywh-accent); outline-offset: 1px; }
-.yw-history :is(.ywh-close,.ywh-maximize) { width: 29px; min-height: 29px; padding: 0; background: transparent; font-size: 16px; line-height: 1; }
-.yw-history .ywh-search { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; }
-.yw-history .ywh-search::placeholder, .yw-history .ywh-range::placeholder, .yw-history .ywh-batch-input::placeholder { color: var(--ywh-muted); opacity: 1; }
-.yw-history .ywh-batch-toggle.ywh-active {
-    border-color: color-mix(in srgb, var(--ywh-accent) 60%, transparent);
-    background: color-mix(in srgb, var(--ywh-accent) 16%, transparent);
-    color: var(--ywh-accent);
-    font-weight: 660;
+dialog.yw-history *, dialog.yw-history *::before, dialog.yw-history *::after {
+    box-sizing: border-box;
 }
-.yw-history .ywh-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 3px 17px 4px; color: var(--ywh-muted); font-size: 11px; }
-.yw-history .ywh-filters label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; min-height: 23px; }
-.yw-history .ywh-filters input[type="checkbox"] { margin: 0; accent-color: var(--ywh-accent); transform: none; }
-.yw-history .ywh-range { flex: 0 1 155px; min-width: 110px; max-width: 100%; min-height: 25px; padding: 2px 7px; font-size: 11px; }
-.yw-history .ywh-range.ywh-invalid {
-    border-color: #e5666b;
-    background: color-mix(in srgb, #e5666b 12%, transparent);
-    color: color-mix(in srgb, #e5666b 75%, var(--ywh-ink));
+dialog.yw-history :is(.ywh-panel, .ywh-source) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
 }
-.yw-history .ywh-tally { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.yw-history .ywh-batch {
-    display: grid;
-    gap: 6px;
-    margin: 2px 17px 5px;
-    padding: 8px 10px;
-    border: 1px solid var(--ywh-line);
+dialog.yw-history :is(.ywh-panel, .ywh-source)[hidden] {
+    display: none;
+}
+
+/* ---------- 头部 ---------- */
+dialog.yw-history .ywh-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 16px 9px;
+    border-bottom: 1px solid var(--ywh-line);
+    background: var(--ywh-head-bg);
+    flex: none;
+}
+dialog.yw-history:is(.ywh-maximized, .ywh-source-open) .ywh-head {
+    padding-top: max(11px, env(safe-area-inset-top));
+}
+dialog.yw-history .ywh-title-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
     border-radius: 8px;
-    background: var(--ywh-control);
+    background: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+    flex: none;
 }
-.yw-history .ywh-batch[hidden] { display: none; }
-.yw-history .ywh-batch-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.yw-history .ywh-batch-input {
-    width: 100%;
+dialog.yw-history .ywh-title-ico svg {
+    width: 15px;
+    height: 15px;
+}
+dialog.yw-history .ywh-title {
+    margin: 0;
+    flex: 1;
     min-width: 0;
-    min-height: 52px;
-    max-height: 26dvh;
-    padding: 5px 8px;
-    resize: vertical;
-    font-size: 12px;
-    line-height: 1.45;
+    font-size: 15px;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--ywh-ink);
 }
-.yw-history .ywh-batch-opts {
+dialog.yw-history .ywh-hint {
+    margin: 0;
+    color: var(--ywh-muted);
+    font-size: 11px;
+    line-height: 1.42;
+}
+dialog.yw-history .ywh-panel > .ywh-hint {
+    padding: 6px 16px 0;
+}
+
+/* ---------- 通用控件抗宿主覆盖 ---------- */
+dialog.yw-history button,
+dialog.yw-history .ywh-search,
+dialog.yw-history .ywh-range,
+dialog.yw-history .ywh-field,
+dialog.yw-history .ywh-batch-input,
+dialog.yw-history .ywh-batch-scope {
+    margin: 0;
+    border: 1px solid var(--ywh-line-strong);
+    border-radius: var(--ywh-radius-ctrl);
+    color: var(--ywh-ink);
+    background-color: var(--ywh-input-bg);
+    font: inherit;
+    text-shadow: none;
+    transition: border-color 0.16s var(--ywh-ease), background-color 0.16s var(--ywh-ease), box-shadow 0.16s var(--ywh-ease), color 0.16s var(--ywh-ease);
+}
+dialog.yw-history button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background-color: var(--ywh-card-bg);
+    border-color: var(--ywh-line-strong);
+    cursor: pointer;
+    white-space: nowrap;
+}
+dialog.yw-history button:hover:not(:disabled) {
+    background-color: var(--ywh-card-hover);
+    border-color: var(--ywh-accent-border);
+}
+dialog.yw-history button:disabled {
+    opacity: 0.44;
+    cursor: default;
+}
+dialog.yw-history :is(button, input, textarea, select, summary):focus-visible {
+    outline: none;
+    border-color: var(--ywh-accent);
+    box-shadow: 0 0 0 3px var(--ywh-ring);
+}
+dialog.yw-history :is(.ywh-close, .ywh-maximize) {
+    width: 30px;
+    min-height: 30px;
+    padding: 0;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--ywh-muted);
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 9px;
+}
+dialog.yw-history :is(.ywh-close, .ywh-maximize):hover:not(:disabled) {
+    background-color: var(--ywh-control-hover);
+    border-color: transparent;
+    color: var(--ywh-ink);
+}
+
+/* ---------- 顶部搜索与主工具栏 ---------- */
+dialog.yw-history .ywh-tools {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    padding: 8px 16px 0;
+    flex: none;
+}
+dialog.yw-history .ywh-search {
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 11px;
+    font-size: 12.5px;
+}
+dialog.yw-history .ywh-search::placeholder,
+dialog.yw-history .ywh-range::placeholder,
+dialog.yw-history .ywh-batch-input::placeholder {
+    color: var(--ywh-muted);
+    opacity: 0.85;
+}
+dialog.yw-history .ywh-batch-toggle {
+    min-height: 32px;
+    padding: 0 11px;
+}
+dialog.yw-history .ywh-batch-toggle.ywh-active {
+    border-color: var(--ywh-accent-border);
+    background: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+    font-weight: 700;
+}
+dialog.yw-history .ywh-tools button:last-child {
+    min-height: 32px;
+    padding: 0 11px;
+}
+dialog.yw-history .ywh-tools button:last-child:not(:disabled) {
+    border-color: var(--ywh-accent-border);
+    color: var(--ywh-accent-ink);
+}
+
+/* ---------- 筛选条 ---------- */
+dialog.yw-history .ywh-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 5px 8px;
-    font-size: 11px;
+    gap: 6px 10px;
+    padding: 6px 16px 7px;
     color: var(--ywh-muted);
+    font-size: 11.5px;
+    flex: none;
 }
-.yw-history .ywh-batch-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; min-height: 24px; }
-.yw-history .ywh-batch-opts input[type="checkbox"] { margin: 0; accent-color: var(--ywh-accent); transform: none; }
-.yw-history .ywh-batch-scope { min-height: 26px; padding: 2px 6px; font-size: 11px; max-width: 100%; }
-.yw-history .ywh-batch-scope option { background: var(--ywh-surface, #232530); color: var(--ywh-ink); }
-.yw-history .ywh-batch-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-.yw-history .ywh-batch-summary { font-size: 11px; color: var(--ywh-muted); min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
-.yw-history .ywh-batch-summary.ywh-summary-err { color: color-mix(in srgb, #e5666b 78%, var(--ywh-ink)); font-weight: 600; }
-.yw-history .ywh-floor.ywh-selected {
-    background: color-mix(in srgb, var(--ywh-accent) 9%, transparent);
-    border-radius: 6px;
-    padding-inline: 6px;
-}
-.yw-history .ywh-floor-check { margin: 0 2px 0 0; accent-color: var(--ywh-accent); cursor: pointer; flex: none; transform: none; }
-.yw-history .ywh-hit-badge {
+dialog.yw-history .ywh-filters label {
     display: inline-flex;
     align-items: center;
-    padding: 0 5px;
+    gap: 5px;
+    cursor: pointer;
+    min-height: 24px;
+    padding: 1px 4px;
+    border-radius: 6px;
+    user-select: none;
+}
+dialog.yw-history .ywh-filters label:hover {
+    color: var(--ywh-ink);
+    background: var(--ywh-control);
+}
+dialog.yw-history .ywh-filters input[type="checkbox"] {
+    margin: 0;
+    width: 14px;
+    height: 14px;
+    accent-color: var(--ywh-accent);
+    transform: none;
+    cursor: pointer;
+}
+dialog.yw-history .ywh-range {
+    flex: 0 1 162px;
+    min-width: 112px;
+    max-width: 100%;
+    min-height: 27px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+}
+dialog.yw-history .ywh-range.ywh-invalid {
+    border-color: var(--ywh-danger);
+    background-color: var(--ywh-danger-soft);
+    color: var(--ywh-danger);
+}
+dialog.yw-history .ywh-tally {
+    margin-inline-start: auto;
+    padding: 2px 8px;
     border-radius: 999px;
-    font-size: 10px;
-    font-weight: 650;
-    line-height: 1.5;
-    color: var(--ywh-accent);
-    background: color-mix(in srgb, var(--ywh-accent) 16%, transparent);
+    background: var(--ywh-control);
+    color: var(--ywh-muted);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 批量替换玻璃卡 ---------- */
+dialog.yw-history .ywh-batch {
+    display: grid;
+    gap: 8px;
+    margin: 0 16px 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--ywh-line-strong);
+    border-radius: var(--ywh-radius-card);
+    background: var(--ywh-card-bg);
+    box-shadow: var(--ywh-card-shadow);
+    flex: none;
+}
+dialog.yw-history .ywh-batch[hidden] {
+    display: none;
+}
+dialog.yw-history .ywh-batch-inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+dialog.yw-history .ywh-batch-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    max-height: 24dvh;
+    padding: 6px 9px;
+    resize: vertical;
+    font-size: 12px;
+    line-height: 1.48;
+}
+dialog.yw-history .ywh-batch-opts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    font-size: 11.5px;
+    color: var(--ywh-muted);
+}
+
+/* 作用范围下拉框：明确标签 + 自定义清晰下拉箭头 */
+dialog.yw-history .ywh-scope-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+dialog.yw-history .ywh-scope-lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ywh-muted);
     white-space: nowrap;
 }
-.yw-history .ywh-status { padding: 1px 17px 5px; font-size: 11px; color: var(--ywh-accent); }
-.yw-history .ywh-status:empty { display: none; }
-.yw-history .ywh-list {
-    flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain;
-    border-top: 1px solid var(--ywh-line); padding: 0 max(17px, calc((100% - 1060px) / 2)) 14px;
+dialog.yw-history .ywh-scope-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+dialog.yw-history .ywh-scope-wrap::after {
+    content: "";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-right: 1.8px solid var(--ywh-accent-ink);
+    border-bottom: 1.8px solid var(--ywh-accent-ink);
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+}
+dialog.yw-history .ywh-batch-scope {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 29px;
+    padding: 0 28px 0 10px;
+    font-size: 11.5px;
+    font-weight: 650;
+    max-width: 100%;
+    border-color: var(--ywh-accent-border);
+    background-color: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+    cursor: pointer;
+}
+dialog.yw-history .ywh-batch-scope:hover {
+    border-color: var(--ywh-accent);
+    background-color: var(--ywh-control-hover);
+}
+dialog.yw-history .ywh-batch-scope option {
+    background-color: var(--ywh-surface);
+    color: var(--ywh-ink);
+    font-weight: 500;
+}
+
+dialog.yw-history .ywh-opt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    min-height: 27px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--ywh-line);
+    background: var(--ywh-control);
+    color: var(--ywh-ink);
+    user-select: none;
+}
+dialog.yw-history .ywh-opt-chip:hover {
+    border-color: var(--ywh-line-strong);
+    background: var(--ywh-control-hover);
+}
+dialog.yw-history .ywh-batch-opts input[type="checkbox"] {
+    margin: 0;
+    width: 13.5px;
+    height: 13.5px;
+    accent-color: var(--ywh-accent);
+    transform: none;
+    cursor: pointer;
+}
+dialog.yw-history .ywh-batch-sel-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-inline-start: auto;
+}
+dialog.yw-history .ywh-batch-sel-all,
+dialog.yw-history .ywh-batch-sel-clear {
+    min-height: 27px;
+    padding: 0 9px;
+    font-size: 11px;
+}
+
+dialog.yw-history .ywh-batch-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding-top: 7px;
+    border-top: 1px solid var(--ywh-line);
+}
+dialog.yw-history .ywh-batch-summary {
+    font-size: 11.5px;
+    color: var(--ywh-muted);
+    min-width: 0;
+    flex: 1 1 180px;
+    overflow-wrap: anywhere;
+}
+dialog.yw-history .ywh-batch-summary.ywh-summary-err {
+    color: var(--ywh-danger);
+    font-weight: 650;
+}
+dialog.yw-history .ywh-batch-apply {
+    min-height: 30px;
+    padding: 0 13px;
+    font-size: 12px;
+}
+
+/* ---------- 状态提示 ---------- */
+dialog.yw-history .ywh-status {
+    padding: 2px 16px 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ywh-accent-ink);
+    flex: none;
+}
+dialog.yw-history .ywh-status:empty {
+    display: none;
+}
+
+/* ---------- 楼层卡片列表 ---------- */
+dialog.yw-history .ywh-list {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--ywh-line);
+    padding: 10px max(16px, calc((100% - 1020px) / 2)) 16px;
     scrollbar-gutter: stable;
 }
-.yw-history .ywh-floor { padding: 4px 0 8px; border-bottom: 1px solid var(--ywh-line); }
-.yw-history .ywh-floor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px; font-size: 11px; min-height: 25px; }
-.yw-history .ywh-number { color: var(--ywh-accent); font-weight: 680; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.yw-history .ywh-name { color: var(--ywh-muted); min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.yw-history .ywh-actions { display: flex; flex-wrap: wrap; margin-inline-start: auto; }
-.yw-history .ywh-actions button { border-color: transparent; background: transparent; }
-.yw-history .ywh-danger { color: color-mix(in srgb, #e5666b 66%, var(--ywh-ink)); }
-.yw-history .ywh-text { margin: 0; padding: 0; overflow-wrap: anywhere; font: 500 13px/1.55 var(--mainFontFamily, system-ui, sans-serif); }
-.yw-history .ywh-text:not(.mes_text), .yw-history .ywh-plain { white-space: pre-wrap; }
-:where(.yw-history .ywh-text) q { color: var(--SmartThemeQuoteColor, inherit); }
-:where(.yw-history .ywh-text) :is(em,i) { color: var(--SmartThemeEmColor, inherit); }
-:where(.yw-history .ywh-text) q :is(em,i) { color: inherit; }
-:where(.yw-history .ywh-text) u { color: var(--SmartThemeUnderlineColor, inherit); }
-.yw-history .ywh-text q::before, .yw-history .ywh-text q::after { content: none; }
-.yw-history .ywh-text :is(pre,table) { max-width: 100%; }
-.yw-history .ywh-text pre { white-space: pre; overflow: auto; }
-.yw-history .ywh-text table { width: 100%; table-layout: fixed; }
-.yw-history .ywh-text :is(p,ul,ol,pre,blockquote,table) { margin-block: 0 .36em; }
-.yw-history .ywh-paragraph > :last-child { margin-bottom: 0; }
-.yw-history .ywh-paragraph { margin: 0 0 .36em; }
-.yw-history .ywh-paragraph:last-child { margin-bottom: 0; }
-.yw-history .ywh-editable { cursor: text; border-radius: 3px; }
-@media (hover: hover) {
-    .yw-history .ywh-editable:hover { background: var(--ywh-control); }
+dialog.yw-history .ywh-floor {
+    padding: 9px 12px 10px;
+    border: 1px solid var(--ywh-line);
+    border-radius: var(--ywh-radius-card);
+    background: var(--ywh-card-bg);
+    box-shadow: var(--ywh-card-shadow);
+    transition: border-color 0.16s var(--ywh-ease), background-color 0.16s var(--ywh-ease);
 }
-.yw-history .ywh-section-title { margin: 0; color: var(--ywh-accent); font: 650 10px/1.4 system-ui, sans-serif; }
-.yw-history mark { color: inherit; background: color-mix(in srgb, var(--ywh-accent) 25%, transparent); border-radius: 3px; }
-.yw-history :is(.ywh-placeholder,.ywh-empty) { color: var(--ywh-muted); font-size: 11px; margin: 1px 0 0; }
-.yw-history .ywh-empty { padding: 18px 0; text-align: center; }
-.yw-history .ywh-more { display: block; margin: 10px auto 0; }
-.yw-history .ywh-form { display: grid; gap: 5px; padding: 7px; margin: 3px 0; border: 1px solid var(--ywh-line); border-radius: 7px; background: var(--ywh-control); }
-.yw-history .ywh-field { width: 100%; min-height: 94px; max-height: 45dvh; resize: vertical; padding: 5px 8px; font-size: 13px; line-height: 1.5; }
-.yw-history .ywh-form-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-.yw-history .ywh-primary { border-color: color-mix(in srgb, var(--ywh-accent) 54%, transparent); color: var(--ywh-accent); font-weight: 670; }
-.yw-history .ywh-destructive { border-color: #e5666b; color: color-mix(in srgb, #e5666b 75%, var(--ywh-ink)); }
-.yw-history .ywh-reference summary { cursor: pointer; color: var(--ywh-muted); }
-.yw-history .ywh-source { position: relative; }
-.yw-history .ywh-source .ywh-title { overflow-wrap: anywhere; }
-.yw-history .ywh-source .ywh-form {
+dialog.yw-history .ywh-floor:hover {
+    border-color: var(--ywh-line-strong);
+}
+dialog.yw-history .ywh-floor.ywh-selected {
+    background: var(--ywh-accent-soft);
+    border-color: var(--ywh-accent-border);
+}
+dialog.yw-history .ywh-floor-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 7px;
+    font-size: 11.5px;
+    min-height: 26px;
+    margin-bottom: 4px;
+}
+dialog.yw-history .ywh-floor-check {
+    margin: 0;
+    width: 14.5px;
+    height: 14.5px;
+    accent-color: var(--ywh-accent);
+    cursor: pointer;
+    flex: none;
+    transform: none;
+}
+dialog.yw-history .ywh-number {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+dialog.yw-history .ywh-name {
+    color: var(--ywh-muted);
+    font-weight: 600;
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+dialog.yw-history .ywh-hit-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--ywh-on-accent);
+    background: linear-gradient(135deg, var(--ywh-accent), var(--ywh-accent-2));
+    white-space: nowrap;
+}
+dialog.yw-history .ywh-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-inline-start: auto;
+}
+dialog.yw-history .ywh-actions button {
+    min-height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--ywh-muted);
+    border-radius: 7px;
+}
+dialog.yw-history .ywh-actions button:hover:not(:disabled) {
+    background-color: var(--ywh-control-hover);
+    border-color: transparent;
+    color: var(--ywh-ink);
+}
+dialog.yw-history .ywh-actions button.ywh-danger {
+    color: var(--ywh-danger);
+    opacity: 0.85;
+}
+dialog.yw-history .ywh-actions button.ywh-danger:hover:not(:disabled) {
+    opacity: 1;
+    background-color: var(--ywh-danger-soft);
+}
+
+/* ---------- 正文与段落 ---------- */
+dialog.yw-history .ywh-text {
+    margin: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+    color: var(--ywh-ink);
+    font: 500 13px/1.6 var(--mainFontFamily, system-ui, sans-serif);
+}
+dialog.yw-history .ywh-text:not(.mes_text),
+dialog.yw-history .ywh-plain {
+    white-space: pre-wrap;
+}
+:where(.yw-history .ywh-text) q { color: var(--SmartThemeQuoteColor, inherit); }
+:where(.yw-history .ywh-text) :is(em, i) { color: var(--SmartThemeEmColor, inherit); }
+:where(.yw-history .ywh-text) q :is(em, i) { color: inherit; }
+:where(.yw-history .ywh-text) u { color: var(--SmartThemeUnderlineColor, inherit); }
+dialog.yw-history .ywh-text q::before, dialog.yw-history .ywh-text q::after { content: none; }
+dialog.yw-history .ywh-text :is(pre, table) { max-width: 100%; }
+dialog.yw-history .ywh-text pre { white-space: pre; overflow: auto; }
+dialog.yw-history .ywh-text table { width: 100%; table-layout: fixed; }
+dialog.yw-history .ywh-text :is(p, ul, ol, pre, blockquote, table) { margin-block: 0 .38em; }
+dialog.yw-history .ywh-paragraph > :last-child { margin-bottom: 0; }
+dialog.yw-history .ywh-paragraph { margin: 0 0 .38em; }
+dialog.yw-history .ywh-paragraph:last-child { margin-bottom: 0; }
+dialog.yw-history .ywh-editable {
+    cursor: text;
+    border-radius: 6px;
+    padding: 2px 5px;
+    margin-inline: -5px;
+    transition: background-color 0.14s var(--ywh-ease);
+}
+@media (hover: hover) {
+    dialog.yw-history .ywh-editable:hover {
+        background: var(--ywh-control);
+    }
+}
+dialog.yw-history .ywh-section-title {
+    margin: 0 0 2px;
+    color: var(--ywh-accent-ink);
+    font: 700 10.5px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.03em;
+}
+dialog.yw-history mark {
+    color: inherit;
+    background: var(--ywh-accent-soft);
+    border-bottom: 1.5px solid var(--ywh-accent);
+    border-radius: 3px;
+    padding: 0 1px;
+}
+dialog.yw-history :is(.ywh-placeholder, .ywh-empty) {
+    color: var(--ywh-muted);
+    font-size: 11.5px;
+    margin: 2px 0 0;
+}
+dialog.yw-history .ywh-empty {
+    padding: 28px 0;
+    text-align: center;
+}
+dialog.yw-history .ywh-more {
+    display: inline-flex;
+    align-self: center;
+    margin: 6px auto 2px;
+    padding: 0 16px;
+    min-height: 30px;
+}
+
+/* ---------- 行内编辑 & 原文编辑器 ---------- */
+dialog.yw-history .ywh-form {
+    display: grid;
+    gap: 7px;
+    padding: 9px;
+    margin: 5px 0 2px;
+    border: 1px solid var(--ywh-accent-border);
+    border-radius: 10px;
+    background: var(--ywh-control);
+}
+dialog.yw-history .ywh-field {
+    width: 100%;
+    min-height: 94px;
+    max-height: 45dvh;
+    resize: vertical;
+    padding: 7px 10px;
+    font-size: 13px;
+    line-height: 1.55;
+}
+dialog.yw-history .ywh-form-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+dialog.yw-history button.ywh-primary {
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--ywh-accent), var(--ywh-accent-2));
+    color: var(--ywh-on-accent);
+    font-weight: 700;
+    box-shadow: 0 3px 12px var(--ywh-ring);
+}
+dialog.yw-history button.ywh-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--ywh-accent), var(--ywh-accent-2));
+}
+dialog.yw-history button.ywh-destructive {
+    border-color: var(--ywh-danger-border);
+    background-color: var(--ywh-danger-soft);
+    color: var(--ywh-danger);
+    font-weight: 700;
+}
+dialog.yw-history button.ywh-destructive:hover:not(:disabled) {
+    border-color: var(--ywh-danger);
+    background-color: color-mix(in srgb, var(--ywh-danger) 20%, transparent);
+}
+dialog.yw-history .ywh-reference summary {
+    cursor: pointer;
+    color: var(--ywh-muted);
+    font-size: 11.5px;
+}
+dialog.yw-history .ywh-source {
+    position: relative;
+}
+dialog.yw-history .ywh-source .ywh-title {
+    overflow-wrap: anywhere;
+}
+dialog.yw-history .ywh-source .ywh-form {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    margin: 4px 0 0;
+    margin: 0;
     border-radius: 0;
     border: 0;
-    padding: 8px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: transparent;
+    padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
-.yw-history .ywh-source .ywh-field {
+dialog.yw-history .ywh-source .ywh-field {
     box-sizing: border-box;
     flex: 1 1 0;
     min-height: 0;
@@ -186,7 +860,7 @@
     resize: none;
     overflow-wrap: break-word;
 }
-.yw-history .ywh-source-measure {
+dialog.yw-history .ywh-source-measure {
     position: absolute;
     top: 0;
     inset-inline-start: 0;
@@ -196,22 +870,87 @@
     visibility: hidden;
     pointer-events: none;
 }
-.yw-history .ywh-line-label { color: var(--ywh-accent); font-size: 10px; white-space: nowrap; }
-.yw-history .ywh-source-hit { padding: 3px 0; color: var(--ywh-muted); font-size: 11px; overflow-wrap: anywhere; }
+dialog.yw-history .ywh-line-label {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+    font-size: 10.5px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+dialog.yw-history .ywh-source-hit {
+    padding: 4px 0 0;
+    color: var(--ywh-muted);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+}
 
+/* ---------- 手机端响应式（320px ~ 600px） ---------- */
 @media (max-width: 600px) {
-    .yw-history { width: calc(100vw - 10px); height: calc(100dvh - 14px); border-radius: 10px; }
-    .yw-history :is(.ywh-head,.ywh-panel > .ywh-hint,.ywh-tools,.ywh-filters,.ywh-status,.ywh-list) { padding-inline: 11px; }
-    .yw-history .ywh-batch { margin-inline: 11px; padding: 7px 8px; }
-    .yw-history .ywh-batch-inputs { grid-template-columns: minmax(0, 1fr); }
-    .yw-history .ywh-range { flex: 1 1 120px; min-width: 0; }
-    .yw-history .ywh-title { font-size: 15px; }
-    .yw-history .ywh-text { font-size: 12.5px; }
-    .yw-history .ywh-list { padding-bottom: max(13px, env(safe-area-inset-bottom)); }
+    dialog.yw-history {
+        width: calc(100vw - 10px);
+        height: calc(100dvh - 12px);
+        border-radius: 14px;
+    }
+    dialog.yw-history :is(.ywh-head, .ywh-panel > .ywh-hint, .ywh-tools, .ywh-filters, .ywh-status, .ywh-list) {
+        padding-inline: 11px;
+    }
+    dialog.yw-history .ywh-batch {
+        margin-inline: 11px;
+        padding: 9px 10px;
+    }
+    dialog.yw-history .ywh-batch-inputs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    dialog.yw-history .ywh-filters {
+        gap: 5px 8px;
+    }
+    dialog.yw-history .ywh-filters label {
+        order: 1;
+    }
+    dialog.yw-history .ywh-tally {
+        order: 2;
+    }
+    dialog.yw-history .ywh-range {
+        order: 3;
+        flex: 1 0 100%;
+        min-width: 0;
+    }
+    dialog.yw-history .ywh-batch-sel-acts {
+        margin-inline-start: 0;
+    }
+    dialog.yw-history .ywh-title {
+        font-size: 14.5px;
+    }
+    dialog.yw-history .ywh-text {
+        font-size: 12.5px;
+    }
+    dialog.yw-history .ywh-floor {
+        padding: 8px 10px 9px;
+    }
+    dialog.yw-history .ywh-list {
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
 }
 @media (pointer: coarse) {
-    .yw-history :is(.ywh-close,.ywh-maximize) { width: 35px; min-height: 35px; }
-    .yw-history :is(button,.ywh-search,.ywh-range,.ywh-batch-scope,.ywh-filters label,.ywh-batch-opts label) { min-height: 30px; }
-    .yw-history .ywh-floor-check { width: 17px; height: 17px; }
-    .yw-history .ywh-search, .yw-history .ywh-range, .yw-history .ywh-batch-input { font-size: 16px; }
+    dialog.yw-history :is(.ywh-close, .ywh-maximize) {
+        width: 34px;
+        min-height: 34px;
+    }
+    dialog.yw-history :is(button, .ywh-search, .ywh-range, .ywh-batch-scope, .ywh-filters label, .ywh-opt-chip) {
+        min-height: 31px;
+    }
+    dialog.yw-history .ywh-actions button {
+        min-height: 28px;
+    }
+    dialog.yw-history .ywh-floor-check {
+        width: 16px;
+        height: 16px;
+    }
+    dialog.yw-history .ywh-search,
+    dialog.yw-history .ywh-range,
+    dialog.yw-history .ywh-batch-input {
+        font-size: 13px;
+    }
 }
