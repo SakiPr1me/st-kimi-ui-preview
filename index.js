@@ -30,7 +30,7 @@ function ywAsset(value) {
 }
 
 import * as ST_Regex from '../../regex/engine.js';
-import { mountApiPoolCard } from "./api-pool.js?b=v1.46.693";
+import { mountApiPoolCard } from "./api-pool.js?b=v1.46.709";
 import { injectRouteProbe, inspectResponse as inspectRouteResponse } from "./route-monitor.js";
 import { createRerollGuard } from "./reroll-guard.js";  
 import { createRerollStatusBar, shortRerollReason } from './reroll-status-bar.js?b=1.46.518';
@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.708';
+const PLUGIN_VERSION = '1.46.709';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -2934,12 +2934,31 @@ function rerollScope() {
     const ctx = window.SillyTavern?.getContext?.();
     return { chat: ctx?.chat, chatKey: String(ctx?.chatId ?? ''), seq: genStartSeq };
 }
+const ywRerollTrace = [];
+function ywTraceStart(seq, type, auto) {
+    const entry = { seq, at: Date.now(), type: String(type || 'normal'), auto: !!auto, http: '-', tok: false, stopped: '', outcome: '进行中' };
+    ywRerollTrace.push(entry);
+    while (ywRerollTrace.length > 6) ywRerollTrace.shift();
+    return entry;
+}
+function ywTraceCurrent(seq = genStartSeq) {
+    for (let i = ywRerollTrace.length - 1; i >= 0; i--) {
+        if (ywRerollTrace[i].seq === seq) return ywRerollTrace[i];
+    }
+    return null;
+}
+function ywTracePatch(patch, seq = genStartSeq) {
+    const e = ywTraceCurrent(seq);
+    if (!e || !patch) return;
+    Object.assign(e, patch);
+}
 let rerollRequestFailure;
 function recordRerollRequestFailure(scope, reason) {
     if (!scope || streamGotToken) return;
     const current = rerollScope();
     if (scope.seq === current.seq && scope.chat === current.chat && scope.chatKey === current.chatKey) {
         rerollRequestFailure = reason;
+        ywTracePatch({ http: String(reason) }, scope.seq);
     }
 }
 function captureRerollTask(reason = earlyRerollReason) {
@@ -8114,7 +8133,24 @@ function checkNativeReroll(messageId) {
      
      
      
-    if (!gateAllowsJudgment(messageId, '完成时')) return;
+    if (!gateAllowsJudgment(messageId, '完成时')) {
+        if (streamGotToken && !rerollFiredThisGen && !earlyStopTriggered && !manualStopClicked && !lastGenManuallyStopped) {
+            try {
+                const mGate = window.SillyTavern?.getContext?.()?.chat?.[messageId];
+                if (mGate && !mGate.is_user && !mGate.is_system && !isEmptyMes(String(mGate.mes ?? ''))) {
+                    if (autoRerollCount !== 0 || rerollBlockedNotified || emptyRerollStreak !== 0) {
+                        autoRerollCount = 0;
+                        emptyRerollStreak = 0;
+                        rerollBlockedNotified = false;
+                        clearRerollBanner();
+                        updateRerollStatus();
+                    }
+                    ywTracePatch({ outcome: '完成清零(同分支)' });
+                }
+            } catch (e) { }
+        }
+        return;
+    }
     try {
         const ctx = (typeof window !== 'undefined' && window.SillyTavern?.getContext) ? window.SillyTavern.getContext() : null;
         const msg = ctx?.chat?.[messageId];
@@ -8235,11 +8271,12 @@ function checkNativeReroll(messageId) {
         if (shouldReroll) {
             lastRerollReason = reason;
             if (rerollFiredThisGen) { console.log('[余温工具箱] 半截楼命中但本次生成已触发过重roll（总闸）→ 跳过'); return; }
-            if (settings.rerollPaused) { console.log('[余温工具箱] 半截楼命中但「暂停自动重roll」开关开启 → 跳过'); return; }
+            if (settings.rerollPaused) { ywTracePatch({ outcome: '拦截:已暂停' }); console.log('[余温工具箱] 半截楼命中但「暂停自动重roll」开关开启 → 跳过'); return; }
              
              
             const now = Date.now();
             if (messageId === lastAutoRerollMessageId && now - lastAutoRerollTime < 3000) {
+                ywTracePatch({ outcome: '拦截:3s同楼防抖' });
                 return;
             }
             if (autoRerollCount < settings.autoRerollLimit) {
@@ -8248,12 +8285,14 @@ function checkNativeReroll(messageId) {
                 rerollFiredThisGen = true; ywWatchReroll();
                 lastRerollReason = reason;
                 if (reasonKind) earlyRerollReason = reasonKind;
+                ywTracePatch({ outcome: '重Roll:' + (reasonKind || earlyRerollReason || 'content') });
                 showRerollProgress(reason);
                 try { rerollGuard.arm(messageId, curChatKey(), Date.now(), 2500); } catch (e) { }  
                 updateRerollStatus();
                 triggerAutoSwipe(messageId);
             } else {
                  
+                ywTracePatch({ outcome: '拦截:已达上限' });
                 console.log(`[余温工具箱] 检测到${reason}，已达连续上限（${settings.autoRerollLimit}），暂停自动重roll`);
                 if (!rerollBlockedNotified) { rerollBlockedNotified = true; notifyReroll('已达上限', 4000); }
                 updateRerollStatus();
@@ -8272,6 +8311,7 @@ function checkNativeReroll(messageId) {
                 autoRerollCount = 0;  
                 emptyRerollStreak = 0;  
                 rerollBlockedNotified = false;
+                ywTracePatch({ outcome: '完成清零' });
                 clearRerollBanner();  
                 updateRerollStatus();
             }
@@ -8553,18 +8593,20 @@ function msgHasThinking(msg) {
 
 function handleFailureReroll() {
     try {
-        if (manualStopClicked || lastGenManuallyStopped) return;
+        if (manualStopClicked || lastGenManuallyStopped) { ywTracePatch({ outcome: '拦截:手停' }); return; }
         earlyRerollReason = 'failure';
         
 
         if (settings.rerollLockOn || !anyRerollSwitchOn()) {
+            ywTracePatch({ outcome: settings.rerollLockOn ? '拦截:已锁定' : '拦截:重Roll全关' });
             try { clearRerollBanner(); } catch (e0) { }    
             return;
         }
         lastRerollReason = rerollRequestFailure || '接口错误';
         if (rerollFiredThisGen) return;
-        if (!settings.enabled || settings.rerollPaused) return;
+        if (!settings.enabled || settings.rerollPaused) { ywTracePatch({ outcome: settings.rerollPaused ? '拦截:已暂停' : '拦截:总开关关' }); return; }
         if (autoRerollCount >= settings.autoRerollLimit) {
+            ywTracePatch({ outcome: '拦截:已达上限' });
             if (!rerollBlockedNotified) { rerollBlockedNotified = true; notifyReroll('已达上限', 4000); }
             return;
         }
@@ -8574,6 +8616,7 @@ function handleFailureReroll() {
         if (target < 0) return;
         rerollFiredThisGen = true; ywWatchReroll();
         lastAutoRerollTime = Date.now();
+        ywTracePatch({ outcome: '重Roll:failure(' + lastRerollReason + ')' });
         console.log(`[余温工具箱] 接口失败 → 自动重试（连续${autoRerollCount}/${settings.autoRerollLimit}），消息#${target}`);
         showRerollProgress(lastRerollReason);
         try { rerollGuard.arm(target, curChatKey(), Date.now(), 2500); } catch (e) { }
@@ -8605,10 +8648,11 @@ function handleEmptyReroll(messageId, cause, vertexPvp = false) {
     earlyRerollReason = vertexPvp ? 'pvp' : 'empty';
     const why = vertexPvp ? cause : (rerollRequestFailure || cause || '空回：生成结束仍没有正文');
     lastRerollReason = why;
-    if (settings.rerollLockOn) { try { clearRerollBanner(); } catch (e0) { } return; }    
+    if (settings.rerollLockOn) { ywTracePatch({ outcome: '拦截:已锁定' }); try { clearRerollBanner(); } catch (e0) { } return; }    
     if (rerollFiredThisGen || (!vertexPvp && autoStopTriggered)) return;
-    if (settings.rerollPaused) { console.log('[余温工具箱] 自动重roll已暂停，跳过空回重roll'); return; }
+    if (settings.rerollPaused) { ywTracePatch({ outcome: '拦截:已暂停' }); console.log('[余温工具箱] 自动重roll已暂停，跳过空回重roll'); return; }
     if (!settings.enabled || !settings.rerollOnEmpty) {
+        ywTracePatch({ outcome: !settings.enabled ? '拦截:总开关关' : '拦截:空回开关关' });
         console.log(`[余温工具箱] 空回但跳过：enabled=${settings.enabled}, rerollOnEmpty=${settings.rerollOnEmpty}`);
         return;
     }
@@ -8617,8 +8661,9 @@ function handleEmptyReroll(messageId, cause, vertexPvp = false) {
     const owner=window.SillyTavern?.getContext?.()?.chat;
     if (messageId!==owner?.length-1 || !owner[messageId] || owner[messageId].is_user || owner[messageId].is_system ||
         (!vertexPvp && !isEmptyMes(owner[messageId].mes))) return;
-    if (!replacingEnglish && !gateAllowsJudgment(messageId, '空回')) return;
+    if (!replacingEnglish && !gateAllowsJudgment(messageId, '空回')) { ywTracePatch({ outcome: '拦截:通用门已判' }); return; }
     if (autoRerollCount >= settings.autoRerollLimit) {
+        ywTracePatch({ outcome: '拦截:已达上限' });
         console.log(`[余温工具箱] 空回，但已达连续上限（${settings.autoRerollLimit}），暂停自动重roll`);
         if (!rerollBlockedNotified) { rerollBlockedNotified = true; notifyReroll('已达上限', 4000); }
         return;
@@ -8628,6 +8673,7 @@ function handleEmptyReroll(messageId, cause, vertexPvp = false) {
      
     rerollFiredThisGen = true; ywWatchReroll();
     lastAutoRerollTime = Date.now();
+    ywTracePatch({ outcome: '重Roll:' + (vertexPvp ? 'pvp' : 'empty') });
     console.log(`[余温工具箱] ${why}→ 自动重roll（连续${autoRerollCount}/${settings.autoRerollLimit}），消息#${messageId}`);
     lastRerollReason = why;
     showRerollProgress(why);
@@ -15552,6 +15598,7 @@ eventSource.on(event_types.GENERATION_STARTED, (type, opts, dryRun) => {
     cancelRerollTasks();
     genStartSeq++;                   
     rerollRequestFailure = undefined;
+    ywTraceStart(genStartSeq, type, fromAutoRoll);
     vertexRegionRetry.onStart(rerollScope(), fromAutoRoll);
     captureGenerationOutput(type);
     abortCheckAt.clear();
@@ -15626,7 +15673,11 @@ eventSource.on(event_types.GENERATION_AFTER_COMMANDS, () => {
  
  
 eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
-    if (text) streamGotToken = true;
+    if (text) {
+        streamGotToken = true;
+        const tr = ywTraceCurrent();
+        if (tr && !tr.tok) tr.tok = true;
+    }
     if (generationOutput && !generationOutput.token && generationOutput.seq === genStartSeq && generationOutput.chat === rerollScope().chat) generationOutput.token = true;
 });
 eventSource.on(event_types.STREAM_TOKEN_RECEIVED, trackYuwenThinkingTime);
@@ -15834,7 +15885,10 @@ eventSource.on(event_types.GENERATION_STOPPED, () => {
     isGenerating = false;
     connectChatObserver();
     document.body?.classList.remove('yw-nsfw-generating');
-    if (!__genStartedDryRun) __genStopSeq = genStartSeq;  
+    if (!__genStartedDryRun) {
+        __genStopSeq = genStartSeq;
+        ywTracePatch({ stopped: manualStopClicked ? '手停' : autoStopTriggered ? '主动截断' : 'STOPPED' });
+    }
     startReasoningTimer(1500);  
     if (manualStopClicked) {
         console.log('[余温工具箱] manual stop');
@@ -20465,21 +20519,33 @@ eventSource.on(event_types.GENERATION_ENDED, function () {
     const scopeEnded = rerollScope();
     const seqEnded = scopeEnded.seq, chatEnded = scopeEnded.chat, keyEnded = scopeEnded.chatKey;
     if (streamGotToken || manualStopClicked || lastGenManuallyStopped ||
-        snap.scope.seq!==seqEnded || snap.scope.chat!==chatEnded || snap.scope.chatKey!==keyEnded) return;
+        snap.scope.seq!==seqEnded || snap.scope.chat!==chatEnded || snap.scope.chatKey!==keyEnded) {
+        if (rerollRequestFailure) {
+            ywTracePatch({ outcome: streamGotToken ? '拦截:已收token' : (manualStopClicked || lastGenManuallyStopped) ? '拦截:手停' : '拦截:会话变更' }, seqEnded);
+        }
+        return;
+    }
     const deadline=Date.now()+6000;
     const endedTail=chatEnded?.at(-1), endedText=endedTail?.mes, endedSwipe=endedTail?.swipe_id;
     const tick = function () {
         failureReviewTimer=undefined;
-        if (Date.now()>=deadline || streamGotToken || autoStopTriggered || __genStartedDryRun) return;
+        if (Date.now()>=deadline) {
+            if (rerollRequestFailure && !rerollFiredThisGen) ywTracePatch({ outcome: '拦截:宿主忙超时' }, seqEnded);
+            return;
+        }
+        if (streamGotToken || autoStopTriggered || __genStartedDryRun) return;
         if (chatEnded?.at(-1)!==endedTail || endedTail?.mes!==endedText || endedTail?.swipe_id!==endedSwipe) return;
         if (genStartSeq !== seqEnded) return;                        
         const now = rerollScope();
         if (now.chat !== chatEnded || now.chatKey !== keyEnded) return;  
-        if (manualStopClicked || lastGenManuallyStopped) return;
-        if (!settings.enabled || settings.rerollPaused || settings.rerollLockOn || !anyRerollSwitchOn()) return;
+        if (manualStopClicked || lastGenManuallyStopped) { ywTracePatch({ outcome: '拦截:手停' }, seqEnded); return; }
+        if (!settings.enabled || settings.rerollPaused || settings.rerollLockOn || !anyRerollSwitchOn()) {
+            ywTracePatch({ outcome: !settings.enabled ? '拦截:总开关关' : settings.rerollPaused ? '拦截:已暂停' : settings.rerollLockOn ? '拦截:已锁定' : '拦截:重Roll全关' }, seqEnded);
+            return;
+        }
         if (rerollFiredThisGen) return;                               
-        if (__genStopSeq === seqEnded) return;                        
-        if (autoRerollCount >= settings.autoRerollLimit) return;      
+        if (__genStopSeq === seqEnded) { ywTracePatch({ outcome: '拦截:__genStopSeq' }, seqEnded); return; }
+        if (autoRerollCount >= settings.autoRerollLimit) { ywTracePatch({ outcome: '拦截:已达上限' }, seqEnded); return; }
         let swState = 'none';
         try { swState = window.SillyTavern?.getContext?.()?.swipe?.state?.() || 'none'; } catch (e) { }
         if (is_send_press || (swState && swState !== 'none')) return void (failureReviewTimer=setTimeout(tick,150));
@@ -20493,12 +20559,12 @@ eventSource.on(event_types.GENERATION_ENDED, function () {
             const sendTail = ch.length === snap.n + 1 && ch[snap.n - 1] === snap.msg;
             const sendTailAlready = ch.length === snap.n && last === snap.msg && last.mes===snap.mes && last.swipe_id===snap.sid;
             const regenTail = ch.length === snap.n - 1 && last === snap.prev && ch.indexOf(snap.msg) === -1;
-            if (!sendTail && !sendTailAlready && !regenTail) return;
+            if (!sendTail && !sendTailAlready && !regenTail) { ywTracePatch({ outcome: '拦截:用户楼快照不符' }, seqEnded); return; }
         } else {
-            if (last !== snap.msg) return;                              
-            if (snap.n !== ch.length || snap.sid !== last.swipe_id || snap.len !== last.swipes?.length) return;
-            if (String(last.mes ?? '') !== String(snap.mes ?? '')) return;
-            if (String(last.extra?.reasoning ?? last.reasoning_content ?? '').trim() !== String(snap.rs ?? '')) return;
+            if (last !== snap.msg) { ywTracePatch({ outcome: '拦截:尾楼对象变更' }, seqEnded); return; }
+            if (snap.n !== ch.length || snap.sid !== last.swipe_id || snap.len !== last.swipes?.length) { ywTracePatch({ outcome: '拦截:分支快照变化' }, seqEnded); return; }
+            if (String(last.mes ?? '') !== String(snap.mes ?? '')) { ywTracePatch({ outcome: '拦截:正文变化' }, seqEnded); return; }
+            if (String(last.extra?.reasoning ?? last.reasoning_content ?? '').trim() !== String(snap.rs ?? '')) { ywTracePatch({ outcome: '拦截:思考变化' }, seqEnded); return; }
         }
         console.log('[余温工具箱] 失败复核：宿主收尾后仍没有新回复 → 交给失败重试');
         handleFailureReroll();
@@ -21973,6 +22039,29 @@ function ywHealthReport(includeAddons) {
     if (beauty.multiFolio) clues.push('检测到多份画卷');
     if (beauty.suspect) clues.push('最近楼存在未确认显示的美化标签');
     if (docNodes >= 15000) clues.push('整页 DOM 节点偏多(' + docNodes + ')');
+    const apiPoolDiag = (() => { try { return typeof window.__apiPoolDiagnostics === 'function' ? window.__apiPoolDiagnostics() : null; } catch { return null; } })();
+    const hostSwipeState = (() => { try { return String(window.SillyTavern?.getContext?.()?.swipe?.state?.() || 'none'); } catch { return '未知'; } })();
+    const streamProcState = (() => {
+        try {
+            const sp = ST_Script.streamingProcessor;
+            if (sp == null) return '无';
+            return sp.isFinished === false ? '运行中' : '已结束';
+        } catch { return '未知'; }
+    })();
+    if (settings.rerollPaused) clues.push('自动重Roll已暂停（rerollPaused=开）');
+    if (settings.rerollLockOn) clues.push('自动重Roll已锁定（rerollLockOn=开）');
+    if (autoRerollCount >= (settings.autoRerollLimit || 1)) clues.push('自动重Roll已达连续上限(' + autoRerollCount + '/' + settings.autoRerollLimit + ')');
+    if (apiPoolDiag?.enabled && apiPoolDiag.cooldownLeftSec > 0) clues.push('API池处于20秒冷却中（剩余' + apiPoolDiag.cooldownLeftSec + '秒）');
+    const latestBlocked = [...ywRerollTrace].reverse().find(tr => String(tr.outcome || '').startsWith('拦截:'));
+    if (latestBlocked) clues.push('最近存在重Roll拦截（HTTP=' + latestBlocked.http + ' · ' + latestBlocked.outcome + '）');
+    const traceLines = ywRerollTrace.length
+        ? ywRerollTrace.map(tr => {
+            const ago = Math.max(0, Math.round((Date.now() - tr.at) / 1000));
+            return '  #' + tr.seq + '(' + ago + 's前) ' + tr.type + (tr.auto ? '[自动]' : '')
+                + ' HTTP=' + tr.http + ' ' + (tr.tok ? '收字' : '无字')
+                + (tr.stopped ? ' ' + tr.stopped : '') + ' → ' + tr.outcome;
+        })
+        : ['  （本会话暂无生成记录）'];
     const summaryNotes = [...clues.map(c => '⚠ ' + c), ...beauty.notes];
     const modBrief = Object.entries(d.modules || {}).map(([k, v]) => k + ':' + v).join(' ');
     const lines=[
@@ -22006,6 +22095,15 @@ function ywHealthReport(includeAddons) {
         ...(beauty.tagLines.length ? ['最近楼标签对照 ' + beauty.tagLines.join(' ｜ ')] : (modBrief ? ['最近楼模块 '+modBrief] : [])),
         '聊天观察器 '+yn(d.observer)+' ｜ 待绘 '+pendingChapterBodies.size+' ｜ 流式 '+yn(d.stream)+' ｜ 收尾 '+yn(d.waiting),
         '计时器 · 思考 '+yn(reasoningTimerInterval)+' ｜ 恢复 '+yn(ywRecoveryWatch)+' ｜ 重试 '+yn(rerollFuseTimer),
+        '【自动重Roll与最近报错轨迹】',
+        '重Roll开关 空回/报错 '+yn(settings.rerollOnEmpty)+' ｜ 英文思考 '+yn(settings.rerollOnEnglishThinking)+' ｜ 无思考 '+yn(settings.rerollOnNoThinking)+'('+Number(settings.rerollMinThinkingTokens||0)+'t) ｜ 半截楼 '+yn(settings.rerollOnNoMutter)+' ｜ 关键词 '+yn(settings.rerollOnKeyword!==false)+' ｜ 正文标记 '+yn(bodyMarkerArmed()),
+        '重Roll状态 连续 '+autoRerollCount+'/'+settings.autoRerollLimit+' ｜ 暂停 '+yn(settings.rerollPaused)+' ｜ 锁定 '+yn(settings.rerollLockOn)+' ｜ 触上限通知 '+yn(rerollBlockedNotified)+' ｜ 空回连败 '+emptyRerollStreak+'/'+emptyRerollGiveUpK()+' ｜ Vertex多区 '+yn(settings.vertexRegionEnabled)+'('+(settings.vertexRegionMode||'auto')+')',
+        '宿主锁态 is_send_press='+yn(is_send_press)+' ｜ isGenerating='+yn(isGenerating)+' ｜ swipe='+hostSwipeState+' ｜ streamProc='+streamProcState+' ｜ pendingSwipe='+pendingSwipeConfirm,
+        apiPoolDiag
+            ? ('API池 '+yn(apiPoolDiag.enabled)+' ｜ 自动切源 '+yn(apiPoolDiag.autoSwitch)+' ｜ 条目 '+apiPoolDiag.count+' ｜ 冷却剩余 '+apiPoolDiag.cooldownLeftSec+'s')
+            : 'API池 未加载',
+        '最近生成与重Roll轨迹（近'+ywRerollTrace.length+'轮）',
+        ...traceLines,
     ];
     try {
         const rules=oai_settings?.extensions?.regex_scripts;

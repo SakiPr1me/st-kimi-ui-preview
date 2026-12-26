@@ -239,39 +239,55 @@ dialog.yw-history :is(.ywh-panel, .ywh-source)[hidden] {
 dialog.yw-history .ywh-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 11px 16px 9px;
+    gap: 7px;
+    padding: 8px 15px 7px;
     border-bottom: 1px solid var(--ywh-line);
     background: var(--ywh-head-bg);
     flex: none;
 }
 dialog.yw-history:is(.ywh-maximized, .ywh-source-open) .ywh-head {
-    padding-top: max(11px, env(safe-area-inset-top));
+    padding-top: max(8px, env(safe-area-inset-top));
 }
 dialog.yw-history .ywh-title-ico {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
     background: var(--ywh-accent-soft);
     color: var(--ywh-accent-ink);
     flex: none;
 }
 dialog.yw-history .ywh-title-ico svg {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
 }
 dialog.yw-history .ywh-title {
     margin: 0;
     flex: 1;
     min-width: 0;
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.25;
     font-weight: 700;
     letter-spacing: 0.01em;
     color: var(--ywh-ink);
+}
+dialog.yw-history .ywh-help-btn {
+    width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ywh-muted);
+    background-color: var(--ywh-control);
+    border-color: var(--ywh-line);
+}
+dialog.yw-history .ywh-help-btn.ywh-active {
+    background-color: var(--ywh-accent-soft);
+    border-color: var(--ywh-accent-border);
+    color: var(--ywh-accent-ink);
 }
 dialog.yw-history .ywh-hint {
     margin: 0;
@@ -279,8 +295,14 @@ dialog.yw-history .ywh-hint {
     font-size: 11px;
     line-height: 1.42;
 }
-dialog.yw-history .ywh-panel > .ywh-hint {
-    padding: 6px 16px 0;
+dialog.yw-history .ywh-help-pop {
+    padding: 6px 15px;
+    background: var(--ywh-control);
+    border-bottom: 1px solid var(--ywh-line);
+    flex: none;
+}
+dialog.yw-history .ywh-help-pop[hidden] {
+    display: none;
 }
 
 /* ---------- 通用控件抗宿主覆盖 ---------- */
@@ -346,27 +368,28 @@ dialog.yw-history :is(.ywh-close, .ywh-maximize):hover:not(:disabled) {
 /* ---------- 顶部搜索与主工具栏 ---------- */
 dialog.yw-history .ywh-tools {
     display: flex;
-    gap: 7px;
+    gap: 6px;
     align-items: center;
-    padding: 8px 16px 0;
+    padding: 7px 15px 0;
     flex: none;
 }
 dialog.yw-history .ywh-search {
     flex: 1;
     min-width: 0;
-    min-height: 32px;
-    padding: 4px 11px;
-    font-size: 12.5px;
+    min-height: 30px;
+    padding: 3px 10px;
+    font-size: 12px;
 }
 dialog.yw-history .ywh-search::placeholder,
 dialog.yw-history .ywh-range::placeholder,
+dialog.yw-history .ywh-jump-input::placeholder,
 dialog.yw-history .ywh-batch-input::placeholder {
     color: var(--ywh-muted);
     opacity: 0.85;
 }
 dialog.yw-history .ywh-batch-toggle {
-    min-height: 32px;
-    padding: 0 11px;
+    min-height: 30px;
+    padding: 0 10px;
 }
 dialog.yw-history .ywh-batch-toggle.ywh-active {
     border-color: var(--ywh-accent-border);
@@ -375,29 +398,29 @@ dialog.yw-history .ywh-batch-toggle.ywh-active {
     font-weight: 700;
 }
 dialog.yw-history .ywh-tools button:last-child {
-    min-height: 32px;
-    padding: 0 11px;
+    min-height: 30px;
+    padding: 0 10px;
 }
 dialog.yw-history .ywh-tools button:last-child:not(:disabled) {
     border-color: var(--ywh-accent-border);
     color: var(--ywh-accent-ink);
 }
 
-/* ---------- 筛选条 ---------- */
+/* ---------- 筛选与千楼导航条 ---------- */
 dialog.yw-history .ywh-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
-    padding: 6px 16px 7px;
+    gap: 5px 7px;
+    padding: 5px 15px 6px;
     color: var(--ywh-muted);
-    font-size: 11.5px;
+    font-size: 11px;
     flex: none;
 }
 dialog.yw-history .ywh-filters label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     cursor: pointer;
     min-height: 24px;
     padding: 1px 4px;
@@ -410,32 +433,74 @@ dialog.yw-history .ywh-filters label:hover {
 }
 dialog.yw-history .ywh-filters input[type="checkbox"] {
     margin: 0;
-    width: 14px;
-    height: 14px;
+    width: 13.5px;
+    height: 13.5px;
     accent-color: var(--ywh-accent);
     transform: none;
     cursor: pointer;
 }
 dialog.yw-history .ywh-range {
-    flex: 0 1 162px;
-    min-width: 112px;
+    flex: 0 1 132px;
+    min-width: 96px;
     max-width: 100%;
-    min-height: 27px;
-    padding: 2px 9px;
-    font-size: 11.5px;
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 11px;
 }
 dialog.yw-history .ywh-range.ywh-invalid {
     border-color: var(--ywh-danger);
     background-color: var(--ywh-danger-soft);
     color: var(--ywh-danger);
 }
+dialog.yw-history .ywh-nav-btn {
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-color: var(--ywh-line);
+    background-color: var(--ywh-control);
+    color: var(--ywh-ink);
+}
+dialog.yw-history .ywh-nav-btn.ywh-active {
+    border-color: var(--ywh-accent-border);
+    background-color: var(--ywh-accent-soft);
+    color: var(--ywh-accent-ink);
+}
+dialog.yw-history .ywh-jump-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+dialog.yw-history .ywh-jump-input {
+    width: 68px;
+    min-height: 26px;
+    padding: 2px 7px;
+    border: 1px solid var(--ywh-line-strong);
+    border-radius: var(--ywh-radius-ctrl);
+    color: var(--ywh-ink);
+    background-color: var(--ywh-input-bg);
+    font: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+dialog.yw-history .ywh-jump-go {
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 11px;
+}
+dialog.yw-history .ywh-jump-edge {
+    width: 26px;
+    min-height: 26px;
+    padding: 0;
+    font-size: 12px;
+    color: var(--ywh-muted);
+}
 dialog.yw-history .ywh-tally {
     margin-inline-start: auto;
-    padding: 2px 8px;
+    padding: 2px 7px;
     border-radius: 999px;
     background: var(--ywh-control);
     color: var(--ywh-muted);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -676,6 +741,32 @@ dialog.yw-history .ywh-name {
     flex: 1;
     overflow-wrap: anywhere;
 }
+dialog.yw-history .ywh-chars {
+    color: var(--ywh-muted);
+    font-size: 10px;
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+dialog.yw-history .ywh-floor.ywh-folded .ywh-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.88;
+}
+dialog.yw-history .ywh-floor.ywh-folded .ywh-paragraph {
+    display: inline;
+    margin: 0;
+}
+dialog.yw-history .ywh-floor.ywh-folded .ywh-paragraph::after {
+    content: " ";
+}
+dialog.yw-history .ywh-floor.ywh-jump-flash {
+    border-color: var(--ywh-accent);
+    box-shadow: 0 0 0 3px var(--ywh-ring), var(--ywh-card-shadow);
+}
 dialog.yw-history .ywh-hit-badge {
     display: inline-flex;
     align-items: center;
@@ -889,22 +980,30 @@ dialog.yw-history .ywh-source-hit {
 /* ---------- 手机端响应式（320px ~ 600px） ---------- */
 @media (max-width: 600px) {
     dialog.yw-history {
-        width: calc(100vw - 10px);
-        height: calc(100dvh - 12px);
+        width: calc(100vw - 8px);
+        height: calc(100dvh - 10px);
         border-radius: 14px;
     }
-    dialog.yw-history :is(.ywh-head, .ywh-panel > .ywh-hint, .ywh-tools, .ywh-filters, .ywh-status, .ywh-list) {
-        padding-inline: 11px;
+    dialog.yw-history :is(.ywh-head, .ywh-help-pop, .ywh-tools, .ywh-filters, .ywh-status, .ywh-list) {
+        padding-inline: 10px;
     }
     dialog.yw-history .ywh-batch {
-        margin-inline: 11px;
-        padding: 9px 10px;
+        margin-inline: 10px;
+        margin-bottom: 6px;
+        padding: 8px 9px;
+        gap: 6px;
     }
     dialog.yw-history .ywh-batch-inputs {
         grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+    }
+    dialog.yw-history .ywh-batch-input {
+        min-height: 40px;
+        padding: 5px 8px;
     }
     dialog.yw-history .ywh-filters {
-        gap: 5px 8px;
+        gap: 4px 6px;
+        padding-block: 4px 5px;
     }
     dialog.yw-history .ywh-filters label {
         order: 1;
@@ -914,43 +1013,57 @@ dialog.yw-history .ywh-source-hit {
     }
     dialog.yw-history .ywh-range {
         order: 3;
-        flex: 1 0 100%;
+        flex: 1 1 110px;
         min-width: 0;
+    }
+    dialog.yw-history .ywh-jump-box {
+        order: 4;
+    }
+    dialog.yw-history .ywh-sort-btn,
+    dialog.yw-history .ywh-fold-btn {
+        order: 5;
     }
     dialog.yw-history .ywh-batch-sel-acts {
         margin-inline-start: 0;
     }
     dialog.yw-history .ywh-title {
-        font-size: 14.5px;
+        font-size: 14px;
     }
     dialog.yw-history .ywh-text {
         font-size: 12.5px;
     }
     dialog.yw-history .ywh-floor {
-        padding: 8px 10px 9px;
+        padding: 7px 9px 8px;
     }
     dialog.yw-history .ywh-list {
-        padding-bottom: max(14px, env(safe-area-inset-bottom));
+        gap: 6px;
+        padding-top: 8px;
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
 }
 @media (pointer: coarse) {
     dialog.yw-history :is(.ywh-close, .ywh-maximize) {
-        width: 34px;
-        min-height: 34px;
+        width: 32px;
+        min-height: 32px;
     }
-    dialog.yw-history :is(button, .ywh-search, .ywh-range, .ywh-batch-scope, .ywh-filters label, .ywh-opt-chip) {
-        min-height: 31px;
+    dialog.yw-history :is(button, .ywh-search, .ywh-range, .ywh-jump-input, .ywh-batch-scope, .ywh-filters label, .ywh-opt-chip) {
+        min-height: 29px;
+    }
+    dialog.yw-history .ywh-help-btn {
+        width: 26px;
+        min-height: 26px;
     }
     dialog.yw-history .ywh-actions button {
-        min-height: 28px;
+        min-height: 26px;
     }
     dialog.yw-history .ywh-floor-check {
-        width: 16px;
-        height: 16px;
+        width: 15.5px;
+        height: 15.5px;
     }
     dialog.yw-history .ywh-search,
     dialog.yw-history .ywh-range,
+    dialog.yw-history .ywh-jump-input,
     dialog.yw-history .ywh-batch-input {
-        font-size: 13px;
+        font-size: 12.5px;
     }
 }

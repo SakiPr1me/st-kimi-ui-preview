@@ -149,6 +149,13 @@ async function onResponse(res) {
     } catch (e) { /* 读体失败静默 */ }
 }
 window.__apiPoolOnResponse = onResponse;
+window.__apiPoolDiagnostics = () => ({
+    enabled: !!settings.enabled,
+    autoSwitch: !!settings.autoSwitch,
+    count: validEntries().length,
+    cooldownLeftSec: lastLimitHit > 0 ? Math.max(0, Math.ceil((20000 - (Date.now() - lastLimitHit)) / 1000)) : 0,
+    lastHitAgoSec: lastLimitHit > 0 ? Math.max(0, Math.round((Date.now() - lastLimitHit) / 1000)) : -1,
+});
 
 // toastr 红字兜底（SSE 流内错误最终也走 toastr.error）
 (function patchToastr() {

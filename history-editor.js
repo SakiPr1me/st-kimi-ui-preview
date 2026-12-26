@@ -1,4 +1,4 @@
-export const HISTORY_EDITOR_VERSION = '1.1.2';
+export const HISTORY_EDITOR_VERSION = '1.2.0';
 
 const asText = value => typeof value === 'string' ? value : '';
 const lf = text => text.replace(/\r\n?/g, '\n');
@@ -784,9 +784,18 @@ export function historyParagraphs(text) {
 export function createHistoryEditor({ access, doc = document, events, eventSource, renderMarkup, language = () => 'zh', theme }) {
     const words = {
         zh: {
-            title:'历史记录修改', hint:'按当前预设、工具箱上下文管理与状态栏设置显示发送时保留的楼层文字。双击一段即可改。',
+            title:'历史记录修改', hint:'按当前预设、工具箱上下文管理与状态栏设置显示发送时保留的楼层文字。双击一段即可改；长聊天可点「收起长楼」或输入楼号秒跳。',
+            helpTip:'查看说明',
             search:'搜索文字、角色或 #楼号', close:'关闭', undo:'撤销修改', maximize:'最大化', restore:'还原大小',
-            showEmpty:'显示隐藏楼层', includeRaw:'包括原文', matchInSource:line=>'原文第 '+line+' 行', empty:'没有符合条件的楼层。', noChat:'打开一段聊天后即可查看。', loading:'正在整理历史…',
+            showEmpty:'显示隐藏楼层', includeRaw:'搜原文', includeRawTip:'顶部搜索框同时检索每楼隐藏的完整原文', matchInSource:line=>'原文第 '+line+' 行', empty:'没有符合条件的楼层。', noChat:'打开一段聊天后即可查看。', loading:'正在整理历史…',
+            sortDesc:'↓ 最新', sortAsc:'↑ 最早', sortTip:'切换最新楼在前 / 最早楼在前',
+            foldAll:'收起长楼', unfoldAll:'展开全部', foldTip:'长楼折叠为 3 行预览，方便快速划动',
+            expandFloor:'展开全文', collapseFloor:'收起',
+            jumpPh:'跳 #楼号', jumpGo:'跳', jumpTop:'到顶部', jumpBottom:'到底部',
+            jumpNotFound:id=>`未找到 #${id} 楼（共 0 处匹配或超出楼层范围）。`,
+            jumpFilteredOut:id=>`#${id} 楼被当前搜索或筛选隐藏了，清空搜索/范围即可查看。`,
+            restoredAt:id=>`已回到上次浏览位置 #${id} 楼`,
+            charsShort:n=>n>=1000?(n/1000).toFixed(1)+'k字':n+'字',
             count:(n,total)=>n+'/'+total+' 楼', more:'继续显示', nothing:'发送时没有保留文字', hidden:'酒馆已隐藏', technical:'工具消息',
             edit:'编辑', raw:'原文', remove:'删楼', cancel:'取消', save:'保存', removeOk:'删除整楼',
             saving:'正在保存…', edited:'已保存。', renderPending:'已保存，聊天显示将在重新打开时更新。', removed:'已删除这一楼。', undone:'已撤销。',
@@ -819,9 +828,18 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             selectFloor:id=>`选择 #${id} 楼`,
         },
         en: {
-            title:'Edit chat history', hint:'Review retained text under the current preset, toolbox context, and status settings. Double-click a paragraph to edit.',
+            title:'Edit chat history', hint:'Review retained text under current preset & context settings. Double-click a paragraph to edit, fold long floors, or jump by #floor.',
+            helpTip:'Help',
             search:'Search text, names, or #floor', close:'Close', undo:'Undo edit', maximize:'Maximize', restore:'Restore size',
-            showEmpty:'Show hidden floors', includeRaw:'Search source', matchInSource:line=>'Source line '+line, empty:'No matching floors.', noChat:'Open a chat to see its history.', loading:'Reading history…',
+            showEmpty:'Show hidden floors', includeRaw:'Search source', includeRawTip:'Also search hidden full raw source in the top search box', matchInSource:line=>'Source line '+line, empty:'No matching floors.', noChat:'Open a chat to see its history.', loading:'Reading history…',
+            sortDesc:'↓ Newest', sortAsc:'↑ Oldest', sortTip:'Toggle newest-first / oldest-first order',
+            foldAll:'Fold long', unfoldAll:'Expand all', foldTip:'Clamp floors to 3-line previews for fast scrolling',
+            expandFloor:'Expand', collapseFloor:'Fold',
+            jumpPh:'Jump #', jumpGo:'Go', jumpTop:'Top', jumpBottom:'Bottom',
+            jumpNotFound:id=>`Floor #${id} not found.`,
+            jumpFilteredOut:id=>`Floor #${id} is hidden by current search or filter.`,
+            restoredAt:id=>`Restored last position: #${id}`,
+            charsShort:n=>n>=1000?(n/1000).toFixed(1)+'k':String(n),
             count:(n,total)=>n+'/'+total+' floors', more:'Show more', nothing:'No text retained for sending', hidden:'Hidden by Tavern', technical:'Tool message',
             edit:'Edit', raw:'Source', remove:'Delete', cancel:'Cancel', save:'Save', removeOk:'Delete floor',
             saving:'Saving…', edited:'Saved.', renderPending:'Saved. Reopen the chat to update its display.', removed:'Floor deleted.', undone:'Edit undone.',
@@ -856,8 +874,12 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     };
     const w = () => words[language()] || words.en;
     const renderedParts = new WeakMap();
+    const viewMemory = new Map();
+    const expandedFloors = new Set();
     let reader, sourcePanel, sourceStatus, sourceScroll, sourceOpener;
     let dialog, list, search, rangeInput, status, tally, all, includeRaw, undoButton, snapshot, draft, undo, epoch = 0, limit = 100, waiting = false, saving = false;
+    let helpButton, helpBox, sortButton, foldButton, jumpInput;
+    let sortDesc = true, foldLong = false, pendingRestoreChatId = null, lastRenderedRows = [];
     let batchToggleButton, batchPanel, batchFind, batchReplace, batchScope, batchIgnoreCase, batchOnlyHit, batchSelectAllBtn, batchClearSelBtn, batchSummaryEl, batchApplyBtn;
     let batchOpen = false;
     const selectedFloors = new Set();
@@ -930,7 +952,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
     function close() {
         if (saving || !confirmDiscard()) return;
         if (!sourcePanel.hidden) cancelDraft();
-        else dialog.close();
+        else { rememberViewPosition(); dialog.close(); }
     }
     function showSource(hit) {
         fieldResize.disconnect();
@@ -984,6 +1006,16 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         const titleBadge = element('span','ywh-title-ico');
         titleBadge.setAttribute('aria-hidden','true');
         titleBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 8h6"/><path d="M9 12h4"/></svg>';
+        helpBox = element('p','ywh-hint ywh-help-pop',w().hint);
+        helpBox.hidden = true;
+        helpButton = button('?',()=>{
+            helpBox.hidden = !helpBox.hidden;
+            helpButton.classList.toggle('ywh-active',!helpBox.hidden);
+            helpButton.setAttribute('aria-expanded',String(!helpBox.hidden));
+        },'ywh-help-btn');
+        helpButton.title = w().helpTip;
+        helpButton.setAttribute('aria-label',w().helpTip);
+        helpButton.setAttribute('aria-expanded','false');
         const closeButton = button('×',close,'ywh-close');
         closeButton.setAttribute('aria-label',w().close);
         const maximize = button('⤢',()=>{
@@ -996,7 +1028,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         maximize.title = w().maximize;
         maximize.setAttribute('aria-label',w().maximize);
         maximize.setAttribute('aria-pressed','false');
-        head.append(titleBadge,heading,maximize,closeButton);
+        head.append(titleBadge,heading,helpButton,maximize,closeButton);
         const tools = element('div','ywh-tools');
         search = element('input','ywh-search');
         search.type = 'search';
@@ -1035,6 +1067,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             else control.checked = !control.checked;
         };
         includeRaw = toggle(w().includeRaw,()=>changeFilter(includeRaw));
+        includeRaw.parentElement.title = w().includeRawTip;
         all = toggle(w().showEmpty,()=>changeFilter(all));
         rangeInput = element('input','ywh-range');
         rangeInput.type = 'text';
@@ -1044,8 +1077,40 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             clearTimeout(searchTimer);
             searchTimer = setTimeout(()=>{ limit=100; list.scrollTop=0; render(); },80);
         });
+        sortButton = button(w().sortDesc,()=>{
+            sortDesc = !sortDesc;
+            syncNavButtons();
+            limit = 100;
+            list.scrollTop = 0;
+            render();
+        },'ywh-nav-btn ywh-sort-btn');
+        sortButton.title = w().sortTip;
+        foldButton = button(w().foldAll,()=>{
+            foldLong = !foldLong;
+            expandedFloors.clear();
+            syncNavButtons();
+            render();
+        },'ywh-nav-btn ywh-fold-btn');
+        foldButton.title = w().foldTip;
+        const jumpBox = element('span','ywh-jump-box');
+        jumpInput = element('input','ywh-jump-input');
+        jumpInput.type = 'text';
+        jumpInput.inputMode = 'numeric';
+        jumpInput.placeholder = w().jumpPh;
+        jumpInput.setAttribute('aria-label',w().jumpPh);
+        jumpInput.addEventListener('keydown',e=>{
+            if (e.key === 'Enter') { e.preventDefault(); jumpToInput(); }
+        });
+        const jumpGo = button(w().jumpGo,()=>jumpToInput(),'ywh-jump-go');
+        const jumpTopBtn = button('⤒',()=>{ if (list) list.scrollTop = 0; },'ywh-jump-edge');
+        jumpTopBtn.title = w().jumpTop;
+        jumpTopBtn.setAttribute('aria-label',w().jumpTop);
+        const jumpBotBtn = button('⤓',()=>{ if (list) list.scrollTop = list.scrollHeight; },'ywh-jump-edge');
+        jumpBotBtn.title = w().jumpBottom;
+        jumpBotBtn.setAttribute('aria-label',w().jumpBottom);
+        jumpBox.append(jumpInput,jumpGo,jumpTopBtn,jumpBotBtn);
         tally = element('span','ywh-tally');
-        filters.append(rangeInput,tally);
+        filters.append(rangeInput,sortButton,foldButton,jumpBox,tally);
 
         batchPanel = element('section','ywh-batch');
         batchPanel.hidden = true;
@@ -1119,7 +1184,15 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         status = element('div','ywh-status');
         status.setAttribute('role','status');
         list = element('div','ywh-list');
-        panel.append(head,element('p','ywh-hint',w().hint),tools,filters,batchPanel,status,list);
+        let scrollMemRaf = 0;
+        list.addEventListener('scroll',()=>{
+            if (scrollMemRaf) return;
+            scrollMemRaf = view.requestAnimationFrame(()=>{
+                scrollMemRaf = 0;
+                rememberViewPosition();
+            });
+        },{ passive:true });
+        panel.append(head,helpBox,tools,filters,batchPanel,status,list);
         sourcePanel = element('div','ywh-source');
         sourcePanel.hidden = true;
         sourceStatus = element('div','ywh-status');
@@ -1128,6 +1201,7 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
         view.addEventListener('pagehide',saveFieldHeight);
         dialog.addEventListener('close',()=>{
+            rememberViewPosition();
             fieldResize.disconnect();
             saveFieldHeight();
             ++epoch;
@@ -1139,11 +1213,90 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             draft=null;
             undo=null;
             selectedFloors.clear();
+            expandedFloors.clear();
             syncUndoButton();
             hideSource(false);
             opener?.focus?.({preventScroll:true});
         });
         doc.body.appendChild(dialog);
+    }
+
+    function syncNavButtons() {
+        if (sortButton) {
+            sortButton.textContent = sortDesc ? w().sortDesc : w().sortAsc;
+            sortButton.classList.toggle('ywh-active', !sortDesc);
+        }
+        if (foldButton) {
+            foldButton.textContent = foldLong ? w().unfoldAll : w().foldAll;
+            foldButton.classList.toggle('ywh-active', foldLong);
+            foldButton.setAttribute('aria-pressed', String(foldLong));
+        }
+    }
+    function detectTopVisibleFloorId() {
+        if (!dialog?.open || !list || list.clientHeight <= 0) return null;
+        const listTop = list.getBoundingClientRect().top + 4;
+        for (const el of list.querySelectorAll('article.ywh-floor[data-floor]')) {
+            const rect = el.getBoundingClientRect();
+            if (rect.height > 0 && rect.bottom >= listTop) {
+                const n = Number(el.dataset.floor);
+                return Number.isInteger(n) ? n : null;
+            }
+        }
+        return null;
+    }
+    function rememberViewPosition(explicitFloorId) {
+        if (!snapshot?.id || !list) return;
+        const prev = viewMemory.get(snapshot.id);
+        let floorId = Number.isInteger(explicitFloorId) ? explicitFloorId : detectTopVisibleFloorId();
+        let scrollTop = dialog?.open && list.clientHeight > 0 ? list.scrollTop : (prev?.scrollTop ?? 0);
+        if (floorId === null && prev && Number.isInteger(prev.floorId)) floorId = prev.floorId;
+        viewMemory.set(snapshot.id, {
+            floorId,
+            scrollTop,
+            sortDesc,
+            foldLong,
+        });
+    }
+    function flashFloorElement(el) {
+        if (!el) return;
+        el.classList.remove('ywh-jump-flash');
+        void el.offsetWidth;
+        el.classList.add('ywh-jump-flash');
+        setTimeout(()=>{ el.classList.remove('ywh-jump-flash'); }, 1500);
+    }
+    function jumpToFloor(floorId, { quiet = false, align = 'center' } = {}) {
+        if (!snapshot || !Number.isInteger(floorId) || floorId < 0) return false;
+        const idx = lastRenderedRows.findIndex(item => item.row.id === floorId);
+        if (idx < 0) {
+            if (!quiet) {
+                const exists = snapshot.rows.some(r => r.id === floorId);
+                say(exists ? w().jumpFilteredOut(floorId) : w().jumpNotFound(floorId));
+            }
+            return false;
+        }
+        if (idx >= limit) {
+            limit = idx + 30;
+            render();
+        }
+        const el = list.querySelector(`article.ywh-floor[data-floor="${floorId}"]`);
+        if (!el) return false;
+        el.scrollIntoView({ block: align, behavior: 'auto' });
+        rememberViewPosition(floorId);
+        if (!quiet) {
+            flashFloorElement(el);
+            say('');
+        }
+        return true;
+    }
+    function jumpToInput() {
+        if (!jumpInput) return;
+        const raw = jumpInput.value.trim().replace(/^#/, '');
+        if (!/^\d+$/.test(raw)) {
+            jumpInput.focus();
+            return;
+        }
+        const id = Number(raw);
+        if (jumpToFloor(id)) jumpInput.value = '';
     }
 
     function searchPattern(value) {
@@ -1266,8 +1419,11 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
                 if (contentMatch || sourceHit) rows.push({row,sourceHit,showSnippet:!contentMatch,batchHits});
             }
         }
+        if (sortDesc) rows.reverse();
+        lastRenderedRows = rows;
         tally.textContent = w().count(rows.length,snapshot.rows.length);
         syncUndoButton();
+        syncNavButtons();
         const page = doc.createDocumentFragment();
         for (const { row,sourceHit,showSnippet,batchHits } of rows.slice(0,limit)) page.append(renderRow(row,sourceHit,showSnippet,batchHits));
         if (rows.length > limit) page.append(button(w().more,()=>{limit+=100;render();},'ywh-more'));
@@ -1378,18 +1534,33 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         header.append(element('span','ywh-number','#'+row.id));
         if (batchOpen && batchHits > 0) header.append(element('span','ywh-hit-badge',w().hitBadge(batchHits)));
         header.append(element('span','ywh-name',row.name || (row.isUser ? w().user : w().assistant)));
-        const actions = element('div','ywh-actions');
         const hasText = row.parts.length > 0;
+        const charLen = hasText ? row.filtered.length : 0;
+        if (charLen > 0) header.append(element('span','ywh-chars',w().charsShort(charLen)));
+        const actions = element('div','ywh-actions');
+        const isFolded = foldLong && hasText && draft?.row !== row && !expandedFloors.has(row.id);
+        if (foldLong && hasText && draft?.row !== row) {
+            actions.append(button(isFolded ? w().expandFloor : w().collapseFloor,()=>{
+                if (expandedFloors.has(row.id)) expandedFloors.delete(row.id);
+                else expandedFloors.add(row.id);
+                render();
+            },'ywh-fold-one'));
+        }
         if (allowed(row) && draft?.row !== row) {
             if (hasText) actions.append(button(w().edit,()=>begin(row,'edit')));
             actions.append(button(w().raw,()=>begin(row,'raw',{ hit:sourceHit })),button(w().remove,()=>begin(row,'remove'),'ywh-danger'));
         }
         header.append(actions);
         card.append(header);
+        if (isFolded) card.classList.add('ywh-folded');
         if (draft?.row === row && !draft.part) card.append(renderDraft());
         else {
             const label = row.tool ? w().technical : row.included ? w().nothing : w().hidden;
-            card.append(hasText ? renderReading(row) : element('div','ywh-placeholder',label));
+            const body = hasText ? renderReading(row) : element('div','ywh-placeholder',label);
+            if (isFolded) {
+                body.addEventListener('click',()=>{ expandedFloors.add(row.id); render(); },{ once:true });
+            }
+            card.append(body);
         }
         if (showSnippet && sourceHit && !draft) card.append(renderSourceHit(sourceHit));
         return card;
@@ -1588,8 +1759,22 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
             if (!access.sameChat(current)) { void refresh(w().lost); return; }
             waiting=false;
             snapshot=current;
+            const mem = pendingRestoreChatId !== null && pendingRestoreChatId === current.id ? viewMemory.get(current.id) : null;
+            pendingRestoreChatId = null;
+            if (mem) {
+                sortDesc = typeof mem.sortDesc === 'boolean' ? mem.sortDesc : true;
+                foldLong = !!mem.foldLong;
+                syncNavButtons();
+            }
             render();
-            if (refreshNotice !== undefined || status.textContent === w().loading) say(refreshNotice ?? '');
+            let restoredNote = '';
+            if (mem && Number.isInteger(mem.floorId) && mem.floorId >= 0) {
+                const ok = jumpToFloor(mem.floorId, { quiet: true, align: 'start' });
+                if (ok) restoredNote = w().restoredAt(mem.floorId);
+                else if (mem.scrollTop > 0) list.scrollTop = mem.scrollTop;
+            }
+            if (refreshNotice !== undefined || status.textContent === w().loading) say(refreshNotice ?? restoredNote);
+            else if (restoredNote) say(restoredNote);
             refreshNotice=undefined;
         } catch {
             if (pass !== epoch || !dialog.open) return;
@@ -1654,8 +1839,16 @@ export function createHistoryEditor({ access, doc = document, events, eventSourc
         if (batchFind) batchFind.value='';
         if (batchReplace) batchReplace.value='';
         selectedFloors.clear();
+        expandedFloors.clear();
         undo=null;
         syncUndoButton();
+        const curSnap = access.capture();
+        const saved = curSnap?.id ? viewMemory.get(curSnap.id) : null;
+        sortDesc = saved ? !!saved.sortDesc : true;
+        foldLong = saved ? !!saved.foldLong : false;
+        pendingRestoreChatId = saved ? curSnap.id : null;
+        syncNavButtons();
+        if (jumpInput) jumpInput.value = '';
         limit=100;
         list.replaceChildren();
         list.scrollTop=0;
