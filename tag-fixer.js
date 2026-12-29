@@ -1230,7 +1230,7 @@ async function restoreTags(records) {
 
 let undoSlot = null; // { chatId, messageId, original }（单槽，只记最近一次）
 
-const undoBtnId = `${extensionName}_undo_btn`;      // 主页面右下角浮动按钮（修过之后才出现）
+const undoBtnId = `${extensionName}_undo_btn`;      // 旧版主页面右下角浮动按钮 ID（保留清理以防残留）
 const undoPanelBtnId = `${extensionName}_undo_panel`; // 设置面板常驻按钮（有可回退内容才可点）
 function updateUndoBtn() {
 	$(`#${undoBtnId}`).remove();
@@ -1242,21 +1242,11 @@ function updateUndoBtn() {
 		valid = sameChat && !!ctx.chat?.[undoSlot.messageId];
 	}
 
-	// 面板常驻按钮状态同步
+	// 面板常驻按钮状态同步（不再在屏幕右下角弹出浮动黄胶囊，保留标签修复页与楼层小眼睛回退入口）
 	const $panelBtn = $(`#${undoPanelBtnId}`);
 	if ($panelBtn.length) {
 		$panelBtn.prop('disabled', !valid).css('opacity', valid ? 1 : 0.4);
 	}
-
-	// 主页面右下角浮动按钮：仅在有可回退项时显示
-	if (!valid) return;
-	$('body').append(`<div id="${undoBtnId}" title="回退上一次修复" style="
-		position:fixed;bottom:130px;right:20px;z-index:9999;
-		background:var(--golden-color, #e0a800);color:#fff;
-		border-radius:16px;padding:6px 14px;font-size:13px;cursor:pointer;
-		box-shadow:0 2px 8px rgba(0,0,0,0.35);user-select:none;opacity:0.95
-	">↩️ 回退修复</div>`);
-	$(`#${undoBtnId}`).on('click', async () => { await undoLastFix(); });
 }
 
 async function undoLastFix() {
