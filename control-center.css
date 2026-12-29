@@ -1598,7 +1598,7 @@
     line-height: 1.5;
     text-align: left;
     text-shadow: none;
-    box-shadow: 0 10px 28px color-mix(in srgb, var(--ywcc-ink) 10%, transparent);
+    box-shadow: none;
 }
 
 .ywcc-setting-card .ywcc-setting-head {
@@ -7540,10 +7540,12 @@
 }
 
 .ywcc-setting-card {
-    border: 1px solid var(--ywcc-panel-border, var(--ywcc-line-strong));
+    border: 1px solid var(--ywcc-line-strong);
     border-radius: var(--yw-r-card);
     background-color: var(--ywcc-surface);
     background-image: var(--ywcc-panel-bg);
+    box-shadow: none !important;
+    outline: none;
     box-sizing: border-box;
     overflow: hidden;
 }
@@ -7563,24 +7565,25 @@
 }
 
 .ywcc-setting-card .ywcc-setting-mark {
-    border: 1px solid var(--ywcc-ring);
+    border: 1px solid var(--ywcc-line-strong);
     border-radius: 10px;
     background: var(--ywcc-flame-soft);
     color: var(--ywcc-flame-ink);
-    box-shadow: var(--ywcc-glow);
+    box-shadow: none !important;
 }
 
 .ywcc-setting-card[data-ywcc-skin] .ywcc-btn-primary {
     background: linear-gradient(135deg, var(--ywcc-flame), var(--ywcc-accent-2));
     border-color: transparent;
     color: var(--ywcc-on-flame);
-    box-shadow: var(--ywcc-glow);
+    box-shadow: none !important;
 }
 
 .ywcc-setting-card[data-ywcc-skin] .ywcc-btn-ghost {
     border: 1px solid var(--ywcc-line-strong) !important;
     background: var(--ywcc-surface-2) !important;
     color: var(--ywcc-ink) !important;
+    box-shadow: none !important;
 }
 
 #kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-version .kimi-ver-card,
@@ -7595,7 +7598,7 @@
     border-left: 1px solid var(--ywcc-line) !important;
     border-radius: var(--yw-r-item) !important;
     background: var(--ywcc-surface-2) !important;
-    box-shadow: var(--ywcc-card-shine) !important;
+    box-shadow: none !important;
     color: var(--ywcc-ink) !important;
     box-sizing: border-box !important;
     overflow: hidden !important;
@@ -7664,7 +7667,7 @@
     border-left: 1px solid var(--ywcc-line) !important;
     border-radius: var(--yw-r-item) !important;
     background: var(--ywcc-surface-2) !important;
-    box-shadow: var(--ywcc-card-shine) !important;
+    box-shadow: none !important;
     color: var(--ywcc-ink) !important;
     overflow: hidden !important;
 }
@@ -7677,6 +7680,7 @@
     background: transparent !important;
     border: 0 !important;
     border-bottom: 0 !important;
+    box-shadow: none !important;
 }
 
 #kimi_reasoning_injector_settings .ywcc-setting-card[data-ywcc-skin] .ywcc-setting-content > details.kimi-card > summary:hover,

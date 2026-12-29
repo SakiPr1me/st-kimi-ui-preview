@@ -198,8 +198,24 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 
 // Channels whose model name explicitly declares built-in gateway anti-truncation / fake-stream.
 const BUILTIN_ANTI_TRUNC_MODEL_RE = /防截断|假流|anti[-_]?trunc|fake[-_]?stream|noprefill/i;
+// Gateway explicit anti-truncation handshake: SSE comment `: yw-anti-trunc=1` or HTTP header `X-Yuwen-Anti-Trunc: 1`.
+const ANTI_TRUNC_SSE_RE = /^:\s*yw-anti-trunc\s*=\s*(?:1|true|on|yes)\b/i;
+const ANTI_TRUNC_HEADER_NAME = 'x-yuwen-anti-trunc';
+const ANTI_TRUNC_HEADER_RE = /^(?:1|true|on|yes)$/i;
 // HTTP 400 error body hints that explicitly indicate tool/dual-tool schema incompatibility.
 const TOOL_INCOMPAT_400_RE = /tool_choice|toolconfig|function_call|function_declarations|functiondeclarations|multiple.*tool|unsupported.*tool|invalid.*tool|tools?.*not\s+support|tool\s+use.*not\s+support|does\s+not\s+support\s+(?:tools|function)/i;
+
+export function hasAntiTruncHeader(headers) {
+    try {
+        const val = headers?.get?.(ANTI_TRUNC_HEADER_NAME);
+        return typeof val === 'string' && ANTI_TRUNC_HEADER_RE.test(val.trim());
+    } catch { return false; }
+}
+
+export function hasAntiTruncSseComment(lines) {
+    if (!Array.isArray(lines)) return false;
+    return lines.some(line => typeof line === 'string' && ANTI_TRUNC_SSE_RE.test(line.trim()));
+}
 
 const ROUTE_MEMORY_KEY = 'yw-tool-text-route-modes:v2';
 const ROUTE_MEMORY_MAX = 32;
@@ -345,7 +361,7 @@ export function prepareToolTextRequest(body, { isTt = false, autoStopEnabled = f
     const nowMs = Date.now();
     const routeKey = routeKeyForBody(body);
     const routeEntry = readRouteMemory(storage, nowMs)[routeKey] || null;
-    if (routeEntry?.mode === 'yield') return { reason: '该线路已标记礼让' };
+    if (routeEntry?.mode === 'yield') return { reason: '该渠道已声明自带防截断，自动礼让' };
     const isLocal = isLocalProxyUrl(body.custom_url) || isLocalProxyUrl(body.reverse_proxy);
     const isContinue = body.type === 'continue';
 
@@ -808,6 +824,29 @@ function responseFrames({ provider, isTt, mode, routeKey, autoStopEnabled, stora
 
 export function restoreToolTextResponse(response, plan, onResult, onUpstreamCut) {
     if (!plan?.body) return response;
+    let yieldMarked = false;
+    const markRouteYield = () => {
+        if (yieldMarked) return;
+        yieldMarked = true;
+        if (!plan.routeKey) return;
+        const nowMs = Date.now();
+        writeRouteMemory(plan.storage, plan.routeKey, {
+            mode: 'yield',
+            at: nowMs,
+            lockedUntil: nowMs + ROUTE_TTL_MS,
+            source: 'auto',
+        }, nowMs);
+    };
+    if (hasAntiTruncHeader(response?.headers)) {
+        markRouteYield();
+    }
+    const reportResult = channel => {
+        if (yieldMarked && (channel === 'plain' || channel === 'tool' || channel === 'nonstream')) {
+            onResult?.('yield');
+            return;
+        }
+        onResult?.(channel);
+    };
     if (!response.ok || !response.body || /application\/(?:[\w.+-]+\+)?json/i.test(response.headers.get('content-type') || '')) {
         // Only downgrade to single-mode with backoff lock if HTTP 400 explicitly reports tool/schema incompatibility.
         if (response.status === 400 && plan.mode === 'dual' && plan.routeKey && typeof response.clone === 'function') {
@@ -825,11 +864,11 @@ export function restoreToolTextResponse(response, plan, onResult, onUpstreamCut)
                 }).catch(() => { });
             } catch { }
         }
-        onResult?.(response.status === 429 ? 'rate' : response.ok ? 'nonstream' : 'failed');
+        reportResult(response.status === 429 ? 'rate' : response.ok ? 'nonstream' : 'failed');
         return response;
     }
 
-    const frames = responseFrames(plan, onResult);
+    const frames = responseFrames(plan, reportResult);
     const encoder = new TextEncoder();
     const upstreamReader = response.body.getReader();
     let upstreamReaderCancelled = false;
@@ -852,12 +891,17 @@ export function restoreToolTextResponse(response, plan, onResult, onUpstreamCut)
 
     let currentController = null;
     let enqueuedThisPull = false;
-    const parser = createSseParser(event => frames.event(event, raw => {
-        if (!closedDownstream && currentController) {
-            currentController.enqueue(encoder.encode(raw + '\n\n'));
-            enqueuedThisPull = true;
+    const parser = createSseParser(event => {
+        if (hasAntiTruncSseComment(event.lines)) {
+            markRouteYield();
         }
-    }));
+        return frames.event(event, raw => {
+            if (!closedDownstream && currentController) {
+                currentController.enqueue(encoder.encode(raw + '\n\n'));
+                enqueuedThisPull = true;
+            }
+        });
+    });
 
     const readable = new ReadableStream({
         async pull(controller) {

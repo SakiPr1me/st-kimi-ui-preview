@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.713';
+const PLUGIN_VERSION = '1.46.714';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -471,7 +471,7 @@ const UI = {
         reasoningTimerLabel: "原生思维链实时计时", reasoningTimerHint: "显示酒馆原生思维链的秒数。",
         yuwenMetricsLabel: "余温思维框显示", yuwenMetricsHint: "Last 是首字到正文开始的用时。Tokens 估算思考文字，原生计时开启时也显示。未记录的历史用时无法补算。",
         autoStopLabel: "检测到结束标记自动截断",
-        toolTextLabel: "实验性防截断", toolTextHint: "工具传正文，在 Vertex、OpenAI 或兼容的自定义接口上尝试。未测试是否兼容妙妙（应该没问题？等反馈），未测试与其它插件兼容性。", toolTextReady: "已开启，下一条聊天回复会尝试。", toolTextRequested: "这次已请求模型通过工具发送正文。", toolTextConfirmed: "这次已从工具参数收到正文。", toolTextPlain: "这次接口返回了普通正文。", toolTextSkipped: "这次沿用原方式：", toolTextUnavailable: "实验组件未就绪，这次沿用原方式。", toolTextFailed: "这次请求失败或连接中断。", toolTextBlocked: "上游已拦截这次回复。", toolTextRate: "这次接口限流（429）。", toolTextLimit: "这次已达到输出长度上限。", toolTextNonstream: "这次接口没有返回流式正文。", toolTextCancelled: "这次生成已停止。",
+        toolTextLabel: "实验性防截断", toolTextHint: "工具传正文，在 Vertex、OpenAI 或兼容的自定义接口上尝试。未测试是否兼容妙妙（应该没问题？等反馈），未测试与其它插件兼容性。", toolTextReady: "已开启，下一条聊天回复会尝试。", toolTextRequested: "这次已请求模型通过工具发送正文。", toolTextConfirmed: "这次已从工具参数收到正文。", toolTextPlain: "这次接口返回了普通正文。", toolTextYield: "检测到该渠道自带防截断，已自动礼让避让。", toolTextSkipped: "这次沿用原方式：", toolTextUnavailable: "实验组件未就绪，这次沿用原方式。", toolTextFailed: "这次请求失败或连接中断。", toolTextBlocked: "上游已拦截这次回复。", toolTextRate: "这次接口限流（429）。", toolTextLimit: "这次已达到输出长度上限。", toolTextNonstream: "这次接口没有返回流式正文。", toolTextCancelled: "这次生成已停止。",
         mutterHideDisplay: "聊天里隐藏碎碎念", mutterOmitPrompt: "碎碎念不发送给 AI", mutterFilterHint: "从 &lt;mutter&gt; 隐藏到下一标签或楼层末尾，保留 MVU 等后续模块。工具箱开启时临时接管余温预设的旧「不发送mutter」规则。",
         autoStopMarkerLabel: "截断标记", autoStopFromLabel: "起始标记",
          
@@ -570,7 +570,7 @@ const UI = {
         yuwenMetricsLabel: "Yuwen thinking panel", yuwenMetricsHint: "Last measures from first text to the story. Tokens estimates the notes, including native reasoning when its timer is enabled.",
         miscLabel: "Other", keepScrollLabel: "Keep scroll position after generation", keepScrollHint: "ST rebuilds message DOM on finish which snaps the scrollbar to the top; enable to keep your current reading position (restored when streaming ends)",
         autoStopLabel: "Auto-Stop on End Marker",
-        toolTextLabel: "Experimental anti-truncation", toolTextHint: "Tries to send the reply through a tool on Vertex, OpenAI or compatible custom endpoints. Miaomiao (妙妙) compatibility is untested (it should work, but feedback is welcome). Compatibility with other extensions is also untested.", toolTextReady: "Enabled for the next chat reply.", toolTextRequested: "Requested reply text via tool.", toolTextConfirmed: "Received reply text through the tool.", toolTextPlain: "This request returned ordinary text.", toolTextSkipped: "Using the original request: ", toolTextUnavailable: "Transport unavailable. Using the original request.", toolTextFailed: "Request failed or disconnected.", toolTextBlocked: "The provider blocked this reply.", toolTextRate: "Rate limited (429).", toolTextLimit: "Output length limit reached.", toolTextNonstream: "The provider did not return a stream.", toolTextCancelled: "Generation stopped.",
+        toolTextLabel: "Experimental anti-truncation", toolTextHint: "Tries to send the reply through a tool on Vertex, OpenAI or compatible custom endpoints. Miaomiao (妙妙) compatibility is untested (it should work, but feedback is welcome). Compatibility with other extensions is also untested.", toolTextReady: "Enabled for the next chat reply.", toolTextRequested: "Requested reply text via tool.", toolTextConfirmed: "Received reply text through the tool.", toolTextPlain: "This request returned ordinary text.", toolTextYield: "Channel declares built-in anti-truncation; auto-yielding.", toolTextSkipped: "Using the original request: ", toolTextUnavailable: "Transport unavailable. Using the original request.", toolTextFailed: "Request failed or disconnected.", toolTextBlocked: "The provider blocked this reply.", toolTextRate: "Rate limited (429).", toolTextLimit: "Output length limit reached.", toolTextNonstream: "The provider did not return a stream.", toolTextCancelled: "Generation stopped.",
         mutterHideDisplay: "Hide mutter in chat", mutterOmitPrompt: "Omit mutter from AI requests", mutterFilterHint: "Hides &lt;mutter&gt; up to the next tag or the end of the message, preserving MVU and other sections. The toolbox temporarily takes over the old YuWen mutter regex while enabled.",
         autoStopMarkerLabel: "Stop Marker", autoStopFromLabel: "Start Marker",
         autoStopNeedPairLabel: "Prevent false truncation: only cut on a complete tag pair",
@@ -667,7 +667,7 @@ const UI = {
         yuwenMetricsLabel: "여온 사고 패널", yuwenMetricsHint: "Last는 첫 글자부터 본문 시작까지의 시간입니다. Tokens는 접힌 노트와 타이머가 켜진 기본 추론의 토큰 수를 추정합니다.",
         miscLabel: "기타 기능", keepScrollLabel: "생성 완료 후 스크롤 위치 유지", keepScrollHint: "ST는 완료 시 메시지 DOM을 재구성해 스크롤바가 맨 위로 튑니다. 켜면 보고 있던 위치를 유지합니다 (스트리밍 종료 시 복원)",
         autoStopLabel: "종료 마커 감지 시 자동 중단",
-        toolTextLabel: "실험적 잘림 방지", toolTextHint: "Vertex, OpenAI 또는 호환 사용자 지정 API에서 도구로 본문을 보내 봅니다. 妙妙와의 호환성은 아직 확인하지 않았습니다(아마 괜찮을 것 같아요. 피드백을 기다립니다). 다른 플러그인과의 호환성도 확인하지 않았습니다.", toolTextReady: "다음 채팅 응답부터 시도합니다.", toolTextRequested: "도구를 통해 본문을 요청했습니다.", toolTextConfirmed: "도구 인수에서 본문을 받았습니다.", toolTextPlain: "일반 본문을 받았습니다.", toolTextSkipped: "기존 방식 사용: ", toolTextUnavailable: "실험 모듈을 사용할 수 없어 기존 방식으로 전송합니다.", toolTextFailed: "요청 실패 또는 연결 끊김.", toolTextBlocked: "제공자가 응답을 차단했습니다.", toolTextRate: "요청 한도에 도달했습니다 (429).", toolTextLimit: "출력 길이 한도에 도달했습니다.", toolTextNonstream: "스트리밍 응답을 받지 못했습니다.", toolTextCancelled: "생성이 중지되었습니다.",
+        toolTextLabel: "실험적 잘림 방지", toolTextHint: "Vertex, OpenAI 또는 호환 사용자 지정 API에서 도구로 본문을 보내 봅니다. 妙妙와의 호환성은 아직 확인하지 않았습니다(아마 괜찮을 것 같아요. 피드백을 기다립니다). 다른 플러그인과의 호환성도 확인하지 않았습니다.", toolTextReady: "다음 채팅 응답부터 시도합니다.", toolTextRequested: "도구를 통해 본문을 요청했습니다.", toolTextConfirmed: "도구 인수에서 본문을 받았습니다.", toolTextPlain: "일반 본문을 받았습니다.", toolTextYield: "채널 자체 잘림 방지 감지됨, 자동 양보합니다.", toolTextSkipped: "기존 방식 사용: ", toolTextUnavailable: "실험 모듈을 사용할 수 없어 기존 방식으로 전송합니다.", toolTextFailed: "요청 실패 또는 연결 끊김.", toolTextBlocked: "제공자가 응답을 차단했습니다.", toolTextRate: "요청 한도에 도달했습니다 (429).", toolTextLimit: "출력 길이 한도에 도달했습니다.", toolTextNonstream: "스트리밍 응답을 받지 못했습니다.", toolTextCancelled: "생성이 중지되었습니다.",
         mutterHideDisplay: "채팅에서 중얼거림 숨기기", mutterOmitPrompt: "중얼거림을 AI에 보내지 않기", mutterFilterHint: "&lt;mutter&gt;부터 다음 태그 또는 메시지 끝까지 숨깁니다. MVU 등 뒤의 모듈은 유지됩니다. 툴박스가 켜져 있으면 기존 YuWen 중얼거림 정규식을 임시로 대신합니다.",
         autoStopMarkerLabel: "중단 마커", autoStopFromLabel: "시작 마커",
         autoStopNeedPairLabel: "오탐 방지: 완전한 태그 쌍일 때만 자르기",
@@ -1252,6 +1252,13 @@ if (settings.autoStopFromMultiInit !== true) {
     const _asf = settings.autoStopFrom;
     if (_asf === undefined || _asf === '' || _asf === '</content>') settings.autoStopFrom = defaultSettings.autoStopFrom;
     settings.autoStopFromMultiInit = true;
+}
+if (!settings.controlCenter || typeof settings.controlCenter !== 'object' || Array.isArray(settings.controlCenter)) {
+    settings.controlCenter = {};
+}
+if (settings.controlCenter.themeDefaultLightMigratedV1 !== true) {
+    settings.controlCenter.themeMode = 'light';
+    settings.controlCenter.themeDefaultLightMigratedV1 = true;
 }
 if (settings.rerollPaused === undefined) settings.rerollPaused = false;
 if (settings.rerollLockOn === undefined) settings.rerollLockOn = false;                                         
@@ -2828,7 +2835,7 @@ window.fetch = async function(...args) {
     if (chatToolRequest && settings.toolTextStream === true && settings.enabled && !config.signal?.aborted) {
         toolAttempt = ++toolTextAttempt;
         try {
-            const transport = await import('./tool-text-stream.js?b=v1.46.634');
+            const transport = await import('./tool-text-stream.js?b=v1.46.714');
             const body = args[1] === config ? chatToolRequest : JSON.parse(args[1].body);
             const plan = transport.prepareToolTextRequest(body, {
                 isTt: !!window.__TAURITAVERN__,
@@ -2852,7 +2859,7 @@ window.fetch = async function(...args) {
                     ? { ...args[1], body: JSON.stringify(plan.body), signal: upstreamAbort.signal }
                     : { ...args[1], body: JSON.stringify(plan.body) };
                 restoreToolReply = response => transport.restoreToolTextResponse(response, plan, channel => {
-                    const status = { tool: 'toolTextConfirmed', plain: 'toolTextPlain', blocked: 'toolTextBlocked',
+                    const status = { tool: 'toolTextConfirmed', plain: 'toolTextPlain', yield: 'toolTextYield', blocked: 'toolTextBlocked',
                         rate: 'toolTextRate', limit: 'toolTextLimit', nonstream: 'toolTextNonstream',
                         cancelled: 'toolTextCancelled', failed: 'toolTextFailed' }[channel];
                     updateToolTextStatus(hostSignal?.aborted ? 'toolTextCancelled' : status, reqAttempt);
@@ -2906,6 +2913,13 @@ window.fetch = async function(...args) {
         }
     }
      
+    if (chatToolRequest && !restoreToolReply && /^(?:1|true|on|yes)$/i.test(String(res.headers?.get?.('x-yuwen-anti-trunc') || '').trim())) {
+        import('./tool-text-stream.js?b=v1.46.714').then(transport => {
+            try {
+                transport.markToolRouteHint(chatToolRequest, 'yield', typeof localStorage !== 'undefined' ? localStorage : null, { manual: false });
+            } catch { }
+        }).catch(() => { });
+    }
     if (typeof window.__apiPoolOnResponse === 'function') {
         try { window.__apiPoolOnResponse(res); } catch (e) {   }
     }

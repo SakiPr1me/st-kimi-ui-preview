@@ -6,7 +6,7 @@ import { rootThemeChanged } from './theme-watch.js?b=1.46.660';
    - 不写业务数据；只通过 getSettings/saveSettings 保存 controlCenter.favorites/recent。
    ========================================================================== */
 
-export const CONTROL_CENTER_VERSION = '2.5.23';
+export const CONTROL_CENTER_VERSION = '2.5.24';
 export const PANEL_SELECTOR = '#ywcc-root .ywcc-panel';
 
 const ROOT_ID = 'ywcc-root';
@@ -877,7 +877,24 @@ export function createControlCenter(options) {
         return 'light';
     }
 
+    function ensureThemeDefaultLightMigration() {
+        const settings = settingsObject();
+        if (!settings) return;
+        try {
+            let cc = settings.controlCenter;
+            if (!cc || typeof cc !== 'object' || Array.isArray(cc)) {
+                cc = {};
+                settings.controlCenter = cc;
+            }
+            if (cc.themeDefaultLightMigratedV1 === true) return;
+            cc.themeMode = 'light';
+            cc.themeDefaultLightMigratedV1 = true;
+            persist();
+        } catch (err) { /* 忽略迁移写入失败 */ }
+    }
+
     function getThemeMode() {
+        ensureThemeDefaultLightMigration();
         const v = String(ccPref('themeMode', 'light') || 'light');
         return v === 'dark' || v === 'auto' ? v : 'light';
     }
@@ -5629,6 +5646,7 @@ export function createControlCenter(options) {
             btn.dataset.ywccPickTheme = tm.id;
             btn.setAttribute('aria-pressed', curMode === tm.id ? 'true' : 'false');
             btn.addEventListener('click', function () {
+                setCcPref('themeDefaultLightMigratedV1', true);
                 setCcPref('themeMode', tm.id);
                 syncTheme();
                 themeSeg.querySelectorAll('.ywcc-skin-btn').forEach(function (b) {
