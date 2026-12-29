@@ -7579,6 +7579,11 @@
     box-shadow: none !important;
 }
 
+.ywcc-setting-card[data-ywcc-skin] .ywcc-btn,
+.ywcc-setting-card[data-ywcc-skin] .ywcc-btn-ghost {
+    box-shadow: none !important;
+}
+
 .ywcc-setting-card[data-ywcc-skin] .ywcc-btn-ghost {
     border: 1px solid var(--ywcc-line-strong) !important;
     background: var(--ywcc-surface-2) !important;

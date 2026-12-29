@@ -187,6 +187,10 @@ function createSseParser(onEvent, maxChars = 2 * 1024 * 1024) {
     return {
         push(bytes) { if (!stopped) { buffer += decoder.decode(bytes, { stream: true }); drain(); } },
         finish() { if (!stopped) { buffer += decoder.decode(); drain(true); if (buffer.trim()) parse(buffer, false); buffer = ""; } },
+        peekPendingLines() {
+            const tail = buffer + decoder.decode();
+            return tail ? tail.split(/\r\n|\r|\n/) : [];
+        },
         stop() { stopped = true; buffer = ""; },
     };
 }
@@ -199,7 +203,7 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 // Channels whose model name explicitly declares built-in gateway anti-truncation / fake-stream.
 const BUILTIN_ANTI_TRUNC_MODEL_RE = /防截断|假流|anti[-_]?trunc|fake[-_]?stream|noprefill/i;
 // Gateway explicit anti-truncation handshake: SSE comment `: yw-anti-trunc=1` or HTTP header `X-Yuwen-Anti-Trunc: 1`.
-const ANTI_TRUNC_SSE_RE = /^:\s*yw-anti-trunc\s*=\s*(?:1|true|on|yes)\b/i;
+const ANTI_TRUNC_SSE_RE = /^:\s*yw-anti-trunc\s*=\s*(?:1|true|on|yes)(?=$|\s|;|,)/i;
 const ANTI_TRUNC_HEADER_NAME = 'x-yuwen-anti-trunc';
 const ANTI_TRUNC_HEADER_RE = /^(?:1|true|on|yes)$/i;
 // HTTP 400 error body hints that explicitly indicate tool/dual-tool schema incompatibility.
@@ -825,34 +829,42 @@ function responseFrames({ provider, isTt, mode, routeKey, autoStopEnabled, stora
 export function restoreToolTextResponse(response, plan, onResult, onUpstreamCut) {
     if (!plan?.body) return response;
     let yieldMarked = false;
+    let lastReportedChannel = null;
     const markRouteYield = () => {
         if (yieldMarked) return;
         yieldMarked = true;
-        if (!plan.routeKey) return;
-        const nowMs = Date.now();
-        writeRouteMemory(plan.storage, plan.routeKey, {
-            mode: 'yield',
-            at: nowMs,
-            lockedUntil: nowMs + ROUTE_TTL_MS,
-            source: 'auto',
-        }, nowMs);
+        if (plan.routeKey) {
+            const nowMs = Date.now();
+            writeRouteMemory(plan.storage, plan.routeKey, {
+                mode: 'yield',
+                at: nowMs,
+                lockedUntil: nowMs + ROUTE_TTL_MS,
+                source: 'auto',
+            }, nowMs);
+        }
+        if (lastReportedChannel === 'plain' || lastReportedChannel === 'tool' || lastReportedChannel === 'nonstream') {
+            lastReportedChannel = 'yield';
+            onResult?.('yield');
+        }
     };
     if (hasAntiTruncHeader(response?.headers)) {
         markRouteYield();
     }
     const reportResult = channel => {
         if (yieldMarked && (channel === 'plain' || channel === 'tool' || channel === 'nonstream')) {
+            lastReportedChannel = 'yield';
             onResult?.('yield');
             return;
         }
+        lastReportedChannel = channel;
         onResult?.(channel);
     };
     if (!response.ok || !response.body || /application\/(?:[\w.+-]+\+)?json/i.test(response.headers.get('content-type') || '')) {
         // Only downgrade to single-mode with backoff lock if HTTP 400 explicitly reports tool/schema incompatibility.
-        if (response.status === 400 && plan.mode === 'dual' && plan.routeKey && typeof response.clone === 'function') {
+        if (!yieldMarked && response.status === 400 && plan.mode === 'dual' && plan.routeKey && typeof response.clone === 'function') {
             try {
                 response.clone().text().then(errText => {
-                    if (TOOL_INCOMPAT_400_RE.test(String(errText || ''))) {
+                    if (!yieldMarked && TOOL_INCOMPAT_400_RE.test(String(errText || ''))) {
                         const nowMs = Date.now();
                         writeRouteMemory(plan.storage, plan.routeKey, {
                             mode: 'single',
@@ -965,6 +977,11 @@ export function restoreToolTextResponse(response, plan, onResult, onUpstreamCut)
                     }
                 }
             } catch (error) {
+                try {
+                    if (!yieldMarked && hasAntiTruncSseComment(parser.peekPendingLines())) {
+                        markRouteYield();
+                    }
+                } catch { }
                 if (upstreamCutFired || upstreamReaderCancelled) {
                     if (!closedDownstream) {
                         closedDownstream = true;

@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.714';
+const PLUGIN_VERSION = '1.46.715';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -1259,6 +1259,7 @@ if (!settings.controlCenter || typeof settings.controlCenter !== 'object' || Arr
 if (settings.controlCenter.themeDefaultLightMigratedV1 !== true) {
     settings.controlCenter.themeMode = 'light';
     settings.controlCenter.themeDefaultLightMigratedV1 = true;
+    try { saveSettingsDebounced(); } catch (e) { }
 }
 if (settings.rerollPaused === undefined) settings.rerollPaused = false;
 if (settings.rerollLockOn === undefined) settings.rerollLockOn = false;                                         
@@ -2835,7 +2836,7 @@ window.fetch = async function(...args) {
     if (chatToolRequest && settings.toolTextStream === true && settings.enabled && !config.signal?.aborted) {
         toolAttempt = ++toolTextAttempt;
         try {
-            const transport = await import('./tool-text-stream.js?b=v1.46.714');
+            const transport = await import('./tool-text-stream.js?b=v1.46.715');
             const body = args[1] === config ? chatToolRequest : JSON.parse(args[1].body);
             const plan = transport.prepareToolTextRequest(body, {
                 isTt: !!window.__TAURITAVERN__,
@@ -2914,7 +2915,7 @@ window.fetch = async function(...args) {
     }
      
     if (chatToolRequest && !restoreToolReply && /^(?:1|true|on|yes)$/i.test(String(res.headers?.get?.('x-yuwen-anti-trunc') || '').trim())) {
-        import('./tool-text-stream.js?b=v1.46.714').then(transport => {
+        import('./tool-text-stream.js?b=v1.46.715').then(transport => {
             try {
                 transport.markToolRouteHint(chatToolRequest, 'yield', typeof localStorage !== 'undefined' ? localStorage : null, { manual: false });
             } catch { }
