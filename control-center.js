@@ -7,7 +7,7 @@ import { readStyleTags, replaceStyleTags, normalizeStyleTag, ORIGINAL_FIXED_TAGS
    - 不写业务数据；只通过 getSettings/saveSettings 保存 controlCenter.favorites/recent。
    ========================================================================== */
 
-export const CONTROL_CENTER_VERSION = '2.5.26';
+export const CONTROL_CENTER_VERSION = '2.5.27';
 export const PANEL_SELECTOR = '#ywcc-root .ywcc-panel';
 
 const ROOT_ID = 'ywcc-root';
@@ -279,7 +279,6 @@ export function createControlCenter(options) {
         homeFavSig: '',
         orbitSig: '',
         orbitExtraOpen: false,
-        toolboxExpanded: false,
         toolboxCompactLimit: 4,
         toolboxEditOpen: false,
         presetEditMode: false,
@@ -566,6 +565,22 @@ export function createControlCenter(options) {
             return saved.filter(function (x) { return typeof x === 'string' && x.trim(); });
         }
         return ORBIT_ORDER.slice();
+    }
+
+    function getOrbitMoreExpanded() {
+        return !!ccPref('orbitMoreExpanded', false);
+    }
+
+    function setOrbitMoreExpanded(expanded) {
+        setCcPref('orbitMoreExpanded', !!expanded);
+    }
+
+    function getToolboxExpanded() {
+        return !!ccPref('toolboxExpanded', false);
+    }
+
+    function setToolboxExpanded(expanded) {
+        setCcPref('toolboxExpanded', !!expanded);
     }
 
     function getToolboxOrder() {
@@ -3408,7 +3423,7 @@ export function createControlCenter(options) {
     }
 
     function orbitSignatureOf(hubs, topIds) {
-        return (state.orbitExtraOpen ? '1' : '0') + '|' + topIds.join(',') + '|' + getOrbitOrder().join(',') + '|' + hubs.map(function (h) {
+        return (state.orbitExtraOpen ? '1' : '0') + '|' + (getOrbitMoreExpanded() ? '1' : '0') + '|' + topIds.join(',') + '|' + getOrbitOrder().join(',') + '|' + hubs.map(function (h) {
             const sIco = h.activeScheme ? ((h.activeScheme.icon || '') + ':' + (h.activeScheme.iconData || '').slice(0, 24)) : '';
             return h.key + ':' + h.activeValue + ':' + h.activeLabel + ':' + sIco + ':' + (h.isScheme ? (h.schemes || []).length : (h.options || []).length);
         }).join(';');
@@ -3749,11 +3764,29 @@ export function createControlCenter(options) {
         }
 
         if (topHubs.length) {
+            const ORBIT_COMPACT_LIMIT = 4;
+            const orbitExpanded = getOrbitMoreExpanded();
+            const canFoldTop = !state.orbitExtraOpen && topHubs.length > ORBIT_COMPACT_LIMIT;
+            const shownTop = (canFoldTop && !orbitExpanded) ? topHubs.slice(0, ORBIT_COMPACT_LIMIT) : topHubs;
             const topGrid = H('div', 'ywcc-orbit-grid');
-            topHubs.forEach(function (hub) {
+            shownTop.forEach(function (hub) {
                 topGrid.appendChild(buildOrbitTile(hub, true, state.orbitExtraOpen));
             });
             host.appendChild(topGrid);
+            if (canFoldTop) {
+                const moreBtn = H('button', 'ywcc-tbox-more-btn ywcc-orbit-more-btn' + (orbitExpanded ? ' is-open' : ''));
+                moreBtn.type = 'button';
+                moreBtn.setAttribute('aria-expanded', orbitExpanded ? 'true' : 'false');
+                moreBtn.setAttribute('aria-label', orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - ORBIT_COMPACT_LIMIT) + ' 项常用快切'));
+                moreBtn.title = orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - ORBIT_COMPACT_LIMIT) + ' 项常用快切');
+                moreBtn.appendChild(icon('chev', 'ywcc-tbox-more-chev'));
+                moreBtn.addEventListener('click', function () {
+                    setOrbitMoreExpanded(!orbitExpanded);
+                    state.orbitSig = '';
+                    renderHomeOrbit();
+                });
+                host.appendChild(moreBtn);
+            }
             if (state.orbitExtraOpen && topHubs.length > 1) {
                 bindDragReorder(
                     topGrid,
@@ -3863,9 +3896,10 @@ export function createControlCenter(options) {
         } else {
             const foldLimit = toolboxCompactLimit();
             state.toolboxCompactLimit = foldLimit;
+            const toolboxExpanded = getToolboxExpanded();
             const canFold = !editing && list.length > foldLimit;
-            const shown = (canFold && !state.toolboxExpanded) ? list.slice(0, foldLimit) : list;
-            const grid = H('div', 'ywcc-tbox-grid' + (canFold && !state.toolboxExpanded ? ' is-compact' : '') + (editing ? ' is-editing' : ''));
+            const shown = (canFold && !toolboxExpanded) ? list.slice(0, foldLimit) : list;
+            const grid = H('div', 'ywcc-tbox-grid' + (canFold && !toolboxExpanded ? ' is-compact' : '') + (editing ? ' is-editing' : ''));
             shown.forEach(function (mod) {
                 const meta = moduleDisplayMeta(mod);
                 const isHidden = hidden.has(mod.id);
@@ -3915,14 +3949,14 @@ export function createControlCenter(options) {
                 );
             }
             if (canFold) {
-                const moreBtn = H('button', 'ywcc-tbox-more-btn' + (state.toolboxExpanded ? ' is-open' : ''));
+                const moreBtn = H('button', 'ywcc-tbox-more-btn' + (toolboxExpanded ? ' is-open' : ''));
                 moreBtn.type = 'button';
-                moreBtn.setAttribute('aria-expanded', state.toolboxExpanded ? 'true' : 'false');
-                moreBtn.setAttribute('aria-label', state.toolboxExpanded ? '收起其余工具' : ('展开其余 ' + (list.length - foldLimit) + ' 项工具'));
-                moreBtn.title = state.toolboxExpanded ? '收起其余工具' : ('展开其余 ' + (list.length - foldLimit) + ' 项工具');
+                moreBtn.setAttribute('aria-expanded', toolboxExpanded ? 'true' : 'false');
+                moreBtn.setAttribute('aria-label', toolboxExpanded ? '收起其余工具' : ('展开其余 ' + (list.length - foldLimit) + ' 项工具'));
+                moreBtn.title = toolboxExpanded ? '收起其余工具' : ('展开其余 ' + (list.length - foldLimit) + ' 项工具');
                 moreBtn.appendChild(icon('chev', 'ywcc-tbox-more-chev'));
                 moreBtn.addEventListener('click', function () {
-                    state.toolboxExpanded = !state.toolboxExpanded;
+                    setToolboxExpanded(!toolboxExpanded);
                     renderHomeToolbox();
                 });
                 host.appendChild(moreBtn);
@@ -5087,6 +5121,16 @@ export function createControlCenter(options) {
             const g1 = toggleItems.filter(function (it) { return /破限|道歉|防截断|User输入|重置文风/.test(String(it.label || '')); });
             const g1Set = new Set(g1);
             const g2 = toggleItems.filter(function (it) { return !g1Set.has(it); });
+            /* 追加一份「文风TAG」到核心工具最下面（与写作要求页联动同一条目） */
+            let styleTagItem = null;
+            (catalog.sections || []).some(function (sec) {
+                const found = (sec.items || []).find(function (it) { return it && it.isStyleTags; });
+                if (found) { styleTagItem = found; return true; }
+                return false;
+            });
+            if (styleTagItem && !g1.some(function (it) { return it.key === styleTagItem.key || it.isStyleTags; })) {
+                g1.push(Object.assign({}, styleTagItem, { label: '✍文风TAG' }));
+            }
             const summonIdx = g2.findIndex(function (x) { return /召唤/.test(String(x.label || '')); });
             const talkIdx = g2.findIndex(function (x) { return x.kind === 'talkFloors'; });
             if (summonIdx >= 0 && talkIdx >= 0 && talkIdx !== summonIdx + 1) {
@@ -6307,7 +6351,7 @@ export function createControlCenter(options) {
     function onViewportChange() {
         if (!state.open || state.drag) return;
         syncViewport();
-        if (state.page === 'home' && !state.toolboxExpanded && !state.toolboxEditOpen && state.toolboxCompactLimit !== toolboxCompactLimit()) {
+        if (state.page === 'home' && !getToolboxExpanded() && !state.toolboxEditOpen && state.toolboxCompactLimit !== toolboxCompactLimit()) {
             renderHomeToolbox();
         }
         applyPanelPosition();
