@@ -7,7 +7,7 @@ import { readStyleTags, replaceStyleTags, normalizeStyleTag, ORIGINAL_FIXED_TAGS
    - 不写业务数据；只通过 getSettings/saveSettings 保存 controlCenter.favorites/recent。
    ========================================================================== */
 
-export const CONTROL_CENTER_VERSION = '2.5.27';
+export const CONTROL_CENTER_VERSION = '2.5.28';
 export const PANEL_SELECTOR = '#ywcc-root .ywcc-panel';
 
 const ROOT_ID = 'ywcc-root';
@@ -573,6 +573,17 @@ export function createControlCenter(options) {
 
     function setOrbitMoreExpanded(expanded) {
         setCcPref('orbitMoreExpanded', !!expanded);
+    }
+
+    function getOrbitCompactLimit() {
+        const raw = Number(ccPref('orbitCompactLimit', 4));
+        if (!Number.isFinite(raw) || raw < 1) return 4;
+        return Math.max(1, Math.min(24, Math.floor(raw)));
+    }
+
+    function setOrbitCompactLimit(limit) {
+        const n = Math.max(1, Math.min(24, Math.floor(Number(limit) || 4)));
+        setCcPref('orbitCompactLimit', n);
     }
 
     function getToolboxExpanded() {
@@ -3423,7 +3434,7 @@ export function createControlCenter(options) {
     }
 
     function orbitSignatureOf(hubs, topIds) {
-        return (state.orbitExtraOpen ? '1' : '0') + '|' + (getOrbitMoreExpanded() ? '1' : '0') + '|' + topIds.join(',') + '|' + getOrbitOrder().join(',') + '|' + hubs.map(function (h) {
+        return (state.orbitExtraOpen ? '1' : '0') + '|' + (getOrbitMoreExpanded() ? '1' : '0') + '|' + getOrbitCompactLimit() + '|' + topIds.join(',') + '|' + getOrbitOrder().join(',') + '|' + hubs.map(function (h) {
             const sIco = h.activeScheme ? ((h.activeScheme.icon || '') + ':' + (h.activeScheme.iconData || '').slice(0, 24)) : '';
             return h.key + ':' + h.activeValue + ':' + h.activeLabel + ':' + sIco + ':' + (h.isScheme ? (h.schemes || []).length : (h.options || []).length);
         }).join(';');
@@ -3748,37 +3759,212 @@ export function createControlCenter(options) {
 
         if (state.orbitExtraOpen) {
             const bar = H('div', 'ywcc-edit-toolbar');
-            bar.appendChild(H('span', 'ywcc-edit-hint', '按住 ⋮⋮ 拖动调位置 · 点 ★ 收藏置顶'));
+            bar.appendChild(H('span', 'ywcc-edit-hint', '按住 ⋮⋮ 拖动调序 · 拖虚线设默认显示数 · 点 ★ 收藏'));
             const rst = H('button', 'ywcc-edit-mini-btn', '恢复默认');
             rst.type = 'button';
             rst.addEventListener('click', function () {
                 setCcPref('orbitTopVer', 2);
                 setCcPref('orbitTop', DEFAULT_ORBIT_TOP.slice());
                 setCcPref('orbitOrder', ORBIT_ORDER.slice());
+                setOrbitCompactLimit(4);
+                setOrbitMoreExpanded(false);
                 state.orbitSig = '';
                 renderHomeOrbit();
-                flash('常用快切已恢复默认排序');
+                flash('常用快切已恢复默认排序与显示数');
             });
             bar.appendChild(rst);
             host.appendChild(bar);
         }
 
         if (topHubs.length) {
-            const ORBIT_COMPACT_LIMIT = 4;
+            const compactLimit = getOrbitCompactLimit();
             const orbitExpanded = getOrbitMoreExpanded();
-            const canFoldTop = !state.orbitExtraOpen && topHubs.length > ORBIT_COMPACT_LIMIT;
-            const shownTop = (canFoldTop && !orbitExpanded) ? topHubs.slice(0, ORBIT_COMPACT_LIMIT) : topHubs;
+            const canFoldTop = !state.orbitExtraOpen && topHubs.length > compactLimit;
+            const shownTop = (canFoldTop && !orbitExpanded) ? topHubs.slice(0, compactLimit) : topHubs;
             const topGrid = H('div', 'ywcc-orbit-grid');
+            const topItemEls = [];
             shownTop.forEach(function (hub) {
-                topGrid.appendChild(buildOrbitTile(hub, true, state.orbitExtraOpen));
+                const el = buildOrbitTile(hub, true, state.orbitExtraOpen);
+                topItemEls.push(el);
+                topGrid.appendChild(el);
             });
             host.appendChild(topGrid);
+
+            if (state.orbitExtraOpen && topHubs.length > 1) {
+                const totalTop = topHubs.length;
+                let curLimit = Math.max(1, Math.min(compactLimit, totalTop));
+
+                const foldLine = H('div', 'ywcc-orbit-fold-line');
+                foldLine.dataset.ywccOrbitFoldLimit = String(curLimit);
+                const dashL = H('span', 'ywcc-orbit-fold-dash');
+                const pill = H('div', 'ywcc-orbit-fold-pill');
+                const decBtn = H('button', 'ywcc-orbit-fold-step', '−');
+                decBtn.type = 'button';
+                decBtn.dataset.ywccNodrag = '1';
+                decBtn.title = '减少默认显示数量';
+                decBtn.setAttribute('aria-label', '减少默认显示数量');
+                const gripBtn = H('button', 'ywcc-orbit-fold-grip');
+                gripBtn.type = 'button';
+                gripBtn.title = '拖动此虚线调整收起时默认显示的快切数量（支持方向键）';
+                const gripLbl = H('span', 'ywcc-orbit-fold-lbl', '');
+                gripBtn.append(H('span', 'ywcc-orbit-fold-dots', '⠿'), gripLbl);
+                const incBtn = H('button', 'ywcc-orbit-fold-step', '+');
+                incBtn.type = 'button';
+                incBtn.dataset.ywccNodrag = '1';
+                incBtn.title = '增加默认显示数量';
+                incBtn.setAttribute('aria-label', '增加默认显示数量');
+                pill.append(decBtn, gripBtn, incBtn);
+                const dashR = H('span', 'ywcc-orbit-fold-dash');
+                foldLine.append(dashL, pill, dashR);
+
+                const applyFoldVisual = function (n) {
+                    const clamped = Math.max(1, Math.min(totalTop, n));
+                    curLimit = clamped;
+                    foldLine.dataset.ywccOrbitFoldLimit = String(clamped);
+                    topGrid.insertBefore(foldLine, topItemEls[clamped] || null);
+                    topItemEls.forEach(function (el, idx) {
+                        el.classList.toggle('is-below-fold', idx >= clamped);
+                    });
+                    const isAll = clamped >= totalTop;
+                    gripLbl.textContent = isAll
+                        ? ('默认全显(' + totalTop + ') · 上拖折叠')
+                        : ('默认显示前 ' + clamped + ' 个 · 拖动调线');
+                    gripBtn.setAttribute('aria-label', isAll
+                        ? ('当前默认全部显示 ' + totalTop + ' 个常用快切，拖动或按方向键可调整')
+                        : ('当前收起时默认显示前 ' + clamped + ' 个常用快切，拖动或按方向键可调整'));
+                    decBtn.disabled = clamped <= 1;
+                    incBtn.disabled = clamped >= totalTop;
+                };
+
+                const commitLimit = function (next) {
+                    const clamped = Math.max(1, Math.min(totalTop, next));
+                    const prevSaved = getOrbitCompactLimit();
+                    applyFoldVisual(clamped);
+                    setOrbitCompactLimit(clamped);
+                    if (clamped < totalTop) setOrbitMoreExpanded(false);
+                    state.orbitSig = orbitSignatureOf(hubs, topIds);
+                    if (clamped !== prevSaved) {
+                        flash(clamped >= totalTop
+                            ? ('已设为默认全部显示（' + totalTop + ' 个）')
+                            : ('收起时默认显示前 ' + clamped + ' 个快切'));
+                    }
+                };
+
+                decBtn.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    commitLimit(curLimit - 1);
+                });
+                incBtn.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    commitLimit(curLimit + 1);
+                });
+                gripBtn.addEventListener('keydown', function (ev) {
+                    if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
+                        ev.preventDefault();
+                        commitLimit(curLimit - 1);
+                    } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') {
+                        ev.preventDefault();
+                        commitLimit(curLimit + 1);
+                    }
+                });
+
+                const startLineDrag = function (ev) {
+                    if (ev.button !== undefined && ev.button !== 0) return;
+                    if (ev.target && ev.target.closest && ev.target.closest('.ywcc-orbit-fold-step')) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+
+                    const startLimit = curLimit;
+                    const lineRect = foldLine.getBoundingClientRect();
+                    const lineSpace = Math.max(0, lineRect.height + 6);
+                    // Normalize item rects as if the divider had zero height so dragging never jitters.
+                    const normItems = topItemEls.map(function (el, idx) {
+                        const r = el.getBoundingClientRect();
+                        const shiftY = idx >= startLimit ? lineSpace : 0;
+                        return {
+                            idx: idx,
+                            left: r.left,
+                            right: r.right,
+                            top: r.top - shiftY,
+                            bottom: r.bottom - shiftY,
+                            midX: (r.left + r.right) / 2,
+                            midY: (r.top + r.bottom) / 2 - shiftY
+                        };
+                    });
+                    const rows = [];
+                    normItems.forEach(function (it) {
+                        const last = rows[rows.length - 1];
+                        if (last && Math.abs(it.top - last.top) <= 14) {
+                            last.items.push(it);
+                            last.top = Math.min(last.top, it.top);
+                            last.bottom = Math.max(last.bottom, it.bottom);
+                            last.midY = (last.top + last.bottom) / 2;
+                            last.endCount = it.idx + 1;
+                        } else {
+                            rows.push({
+                                top: it.top,
+                                bottom: it.bottom,
+                                midY: it.midY,
+                                startIdx: it.idx,
+                                endCount: it.idx + 1,
+                                items: [it]
+                            });
+                        }
+                    });
+
+                    const computeTarget = function (clientX, clientY) {
+                        if (rows.length === 1) {
+                            // Wide single-row layout: horizontal drag picks exact cutoff 1..N
+                            const row = rows[0];
+                            let count = 1;
+                            for (let i = 0; i < row.items.length; i++) {
+                                if (clientX >= row.items[i].midX) count = i + 1;
+                            }
+                            return Math.max(1, Math.min(totalTop, count));
+                        }
+                        // Multi-row layout: dragging across rows snaps cleanly to row boundaries (e.g. 2, 4, 6)
+                        if (clientY < rows[0].top + 6) {
+                            // Dragged to very top edge: allow 1 if pointer is clearly on first item, else first row end
+                            return (rows[0].items.length > 1 && clientX < rows[0].items[0].right) ? 1 : rows[0].endCount;
+                        }
+                        for (let r = 0; r < rows.length - 1; r++) {
+                            if (clientY < rows[r + 1].midY) {
+                                return rows[r].endCount;
+                            }
+                        }
+                        return totalTop;
+                    };
+
+                    foldLine.classList.add('is-dragging');
+                    const onMove = function (mv) {
+                        mv.preventDefault();
+                        const next = computeTarget(mv.clientX, mv.clientY);
+                        if (next !== curLimit) applyFoldVisual(next);
+                    };
+                    const finish = function (commit) {
+                        win.removeEventListener('pointermove', onMove, true);
+                        win.removeEventListener('pointerup', onUp, true);
+                        win.removeEventListener('pointercancel', onCancel, true);
+                        foldLine.classList.remove('is-dragging');
+                        if (commit) commitLimit(curLimit);
+                        else applyFoldVisual(startLimit);
+                    };
+                    const onUp = function () { finish(true); };
+                    const onCancel = function () { finish(false); };
+                    win.addEventListener('pointermove', onMove, true);
+                    win.addEventListener('pointerup', onUp, true);
+                    win.addEventListener('pointercancel', onCancel, true);
+                };
+                foldLine.addEventListener('pointerdown', startLineDrag);
+                applyFoldVisual(curLimit);
+            }
+
             if (canFoldTop) {
                 const moreBtn = H('button', 'ywcc-tbox-more-btn ywcc-orbit-more-btn' + (orbitExpanded ? ' is-open' : ''));
                 moreBtn.type = 'button';
                 moreBtn.setAttribute('aria-expanded', orbitExpanded ? 'true' : 'false');
-                moreBtn.setAttribute('aria-label', orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - ORBIT_COMPACT_LIMIT) + ' 项常用快切'));
-                moreBtn.title = orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - ORBIT_COMPACT_LIMIT) + ' 项常用快切');
+                moreBtn.setAttribute('aria-label', orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - compactLimit) + ' 项常用快切'));
+                moreBtn.title = orbitExpanded ? '收起其余常用快切' : ('展开其余 ' + (topHubs.length - compactLimit) + ' 项常用快切');
                 moreBtn.appendChild(icon('chev', 'ywcc-tbox-more-chev'));
                 moreBtn.addEventListener('click', function () {
                     setOrbitMoreExpanded(!orbitExpanded);

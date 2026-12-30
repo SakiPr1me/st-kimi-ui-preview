@@ -4346,6 +4346,115 @@
     height: 13px;
 }
 
+/* 常用快切编辑态：可拖拽虚线（自定义收起时默认显示数量） */
+#ywcc-root.ywcc-root .ywcc-orbit-fold-line {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0;
+    padding: 3px 0;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-dash {
+    flex: 1 1 auto;
+    min-width: 12px;
+    height: 0;
+    border-top: 1.5px dashed var(--ywcc-ring);
+    transition: border-color 0.14s ease;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-line:hover .ywcc-orbit-fold-dash,
+#ywcc-root.ywcc-root .ywcc-orbit-fold-line.is-dragging .ywcc-orbit-fold-dash {
+    border-top-color: var(--ywcc-flame);
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-pill {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    max-width: 100%;
+    border: 1px dashed var(--ywcc-ring);
+    border-radius: var(--yw-r-pill);
+    background: var(--ywcc-surface-2);
+    overflow: hidden;
+    transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-line.is-dragging .ywcc-orbit-fold-pill {
+    border-style: solid;
+    border-color: var(--ywcc-flame);
+    background: var(--ywcc-flame-soft);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ywcc-flame) 22%, transparent);
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-grip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ywcc-flame-ink) !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-dots {
+    opacity: 0.72;
+    font-size: 11px;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ywcc-muted) !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-step:first-child {
+    border-right: 1px solid var(--ywcc-line) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-step:last-child {
+    border-left: 1px solid var(--ywcc-line) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-step:hover:not(:disabled) {
+    background: var(--ywcc-flame-soft) !important;
+    color: var(--ywcc-flame-ink) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-fold-step:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#ywcc-root.ywcc-root .ywcc-orbit-item.is-below-fold {
+    opacity: 0.68;
+    border-style: dashed;
+}
+
 /* ---------- 9. 工具箱内快捷动作区（包裹在工具箱卡片底部向下箭头之下，去掉多余横线） ---------- */
 
 #ywcc-root.ywcc-root .ywcc-qact-in-tbox {
