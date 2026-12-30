@@ -1,6 +1,6 @@
-const ORIGINAL_FIXED_TAGS = ['趣味叙述', '鲜活感', '细腻笔触', '电影感'];
+export const ORIGINAL_FIXED_TAGS = ['趣味叙述', '鲜活感', '细腻笔触', '电影感'];
 // The V1028 defaults stay available while user-added tags, including older additions, can be removed.
-const ORIGINAL_TAGS = new Set([...ORIGINAL_FIXED_TAGS, ...[
+export const ORIGINAL_TAGS = new Set([...ORIGINAL_FIXED_TAGS, ...[
   '群像、友情、青春、幽默、唯美、热血、俏皮、有梗、纯情、搞笑、沙雕、轻喜剧、轻小说、漫画感、起点风、晋江风、海棠风、美剧感、大场面、快节奏',
   '慢烟火、绝美文笔、细腻笔触、写意白描、新古典、快意江湖、古香古色、轻松读感、鲜活感、透明感、宿命感、史诗感、综艺感、后宫NP、高智、反转、打脸、爽文',
   '美人、正太、乙女、美食、萌宠、旅游、港风、物哀、慵懒、贵气、病态、虐恋、悬疑、惊悚、恐怖、诡谲、民俗、鬼怪、反差、暧昧、团宠、吐槽、萌、公、嬷、凝、苏、野',

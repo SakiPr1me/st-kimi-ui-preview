@@ -206,7 +206,7 @@ function ywEnsureSwipesFallback(message) {
 import { setTranslator } from "./locale-bridge.js?b=1.46.601";
 setTranslator(t);
 connectMessageHost(ST_Script);
-const PLUGIN_VERSION = '1.46.715';
+const PLUGIN_VERSION = '1.46.716';
 const { RegexProvider, runRegexScript } = ST_Regex;
 console.log("[余温工具箱] v" + PLUGIN_VERSION + " 已加载（中/英/韩；兼容 ST 1.13 起（1.13.0 / 1.13.5 / 1.14.0 / …/ 1.19 逐档实证可加载，见 W142）× 旧WebView；标签修复拆分 tag-fixer.js）");
 const extensionName = "kimi_reasoning_injector";
@@ -17380,6 +17380,7 @@ function getYwUnifiedConsole() {
                             kind: 'toggle', key: actualId, id: actualId, ids: [actualId],
                             masterId: resolvedMaster,
                             isTheaterParent: ctrl.id === YW_PRESET_ID.theaterParent,
+                            isStyleTags: ctrl.id === YW_PRESET_ID.wStyleAuto,
                             label: ctrl.label || actualId,
                             promptEmoji: ywPromptEmoji(actualId, ctrl.id),
                             on: !!toggles[actualId], action: !!ctrl.action,
@@ -17504,6 +17505,27 @@ function getYwUnifiedConsole() {
             } catch (err) {
                 return { ok: false, message: err?.message || '保存条目正文失败' };
             }
+        },
+        getStyleTagOrder: (promptId) => {
+            try {
+                if (!promptId) return null;
+                const key = JSON.stringify([getCurrentPresetName(), promptId]);
+                const arr = settings.styleTagOrders?.[key];
+                return Array.isArray(arr) ? arr.slice() : null;
+            } catch (e) { return null; }
+        },
+        setStyleTagOrder: (promptId, order) => {
+            try {
+                if (!promptId || !Array.isArray(order)) return false;
+                const key = JSON.stringify([getCurrentPresetName(), promptId]);
+                if (!settings.styleTagOrders || typeof settings.styleTagOrders !== 'object' || Array.isArray(settings.styleTagOrders)) {
+                    settings.styleTagOrders = {};
+                }
+                if (JSON.stringify(settings.styleTagOrders[key]) === JSON.stringify(order)) return true;
+                settings.styleTagOrders[key] = order.slice();
+                try { saveSettingsDebounced(); } catch (e) {}
+                return true;
+            } catch (e) { return false; }
         },
         batchDisableItems: async (items) => {
             if (!Array.isArray(items) || !items.length) return { ok: true, count: 0 };

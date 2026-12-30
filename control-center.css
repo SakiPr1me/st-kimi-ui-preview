@@ -3902,6 +3902,7 @@
     border-radius: var(--yw-r-panel);
     background-color: var(--ywcc-surface);
     background-image: var(--ywcc-panel-bg);
+    color: var(--ywcc-ink);
     box-shadow: var(--ywcc-shadow);
     box-sizing: border-box;
 }
@@ -4466,9 +4467,11 @@
 #ywcc-root.ywcc-root .ywcc-pdir-search-input {
     flex: 1 1 auto;
     min-width: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ywcc-ink);
+    border: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: var(--ywcc-ink) !important;
+    box-shadow: none !important;
     font: inherit;
     font-size: var(--yw-fs-body);
     outline: none;
@@ -4921,15 +4924,27 @@
     width: 68px;
     height: 28px;
     padding: 0 6px;
-    border: 1px solid var(--ywcc-line-strong);
+    border: 1px solid var(--ywcc-line-strong) !important;
     border-radius: 8px;
-    background: var(--ywcc-surface);
-    color: var(--ywcc-ink);
+    background: var(--ywcc-surface-2) !important;
+    background-color: var(--ywcc-surface-2) !important;
+    color: var(--ywcc-ink) !important;
+    box-shadow: none !important;
     font: inherit;
     font-size: var(--yw-fs-body);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="light"] .ywcc-wc-input {
+    background: rgba(255, 255, 255, 0.96) !important;
+    background-color: rgba(255, 255, 255, 0.96) !important;
+    color-scheme: light;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="dark"] .ywcc-wc-input {
+    color-scheme: dark;
 }
 
 #ywcc-root.ywcc-root .ywcc-wc-tilde,
@@ -5459,18 +5474,258 @@
     min-height: 220px;
     max-height: 50vh;
     padding: 10px 12px;
-    border: 1px solid var(--ywcc-line-strong);
+    border: 1px solid var(--ywcc-line-strong) !important;
     border-radius: var(--yw-r-item);
-    background: var(--ywcc-surface);
-    color: var(--ywcc-ink);
+    background: var(--ywcc-surface-2) !important;
+    background-color: var(--ywcc-surface-2) !important;
+    color: var(--ywcc-ink) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05) !important;
     font: 13px/1.65 ui-monospace, Consolas, var(--ywcc-font);
     resize: vertical;
     box-sizing: border-box;
     outline: none;
 }
 
+#ywcc-root.ywcc-root[data-ywcc-theme="light"] .ywcc-editor-area {
+    background: rgba(255, 255, 255, 0.96) !important;
+    background-color: rgba(255, 255, 255, 0.96) !important;
+    color: var(--ywcc-ink) !important;
+    color-scheme: light;
+    box-shadow: inset 0 1px 2px rgba(35, 52, 108, 0.05) !important;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="dark"] .ywcc-editor-area {
+    background: var(--ywcc-surface-2) !important;
+    background-color: var(--ywcc-surface-2) !important;
+    color: var(--ywcc-ink) !important;
+    color-scheme: dark;
+}
+
 #ywcc-root.ywcc-root .ywcc-editor-area:focus {
-    border-color: var(--ywcc-flame);
+    border-color: var(--ywcc-flame) !important;
+}
+
+/* ---------- 11b. 文风 TAG 手操弹窗 ---------- */
+
+#ywcc-root.ywcc-root .ywcc-stags-head-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-raw-btn {
+    padding: 4px 10px;
+    font-size: var(--yw-fs-meta);
+    white-space: nowrap;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-card {
+    width: min(500px, 100%);
+    gap: 10px;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-card [hidden] {
+    display: none !important;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-wide="1"] .ywcc-stags-card {
+    width: min(560px, 94%);
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-sec-title {
+    font-size: var(--yw-fs-sub);
+    font-weight: 650;
+    color: var(--ywcc-ink);
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-fixed {
+    max-height: 22vh;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--ywcc-line);
+    border-radius: var(--yw-r-item);
+    background: var(--ywcc-surface-3);
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-pool {
+    max-height: min(260px, 38vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 7px;
+    border: 1px solid var(--ywcc-line);
+    border-radius: var(--yw-r-item);
+    background: var(--ywcc-surface-3);
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="light"] .ywcc-stags-fixed,
+#ywcc-root.ywcc-root[data-ywcc-theme="light"] .ywcc-stags-pool {
+    background: rgba(255, 255, 255, 0.84);
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-fixed-item,
+#ywcc-root.ywcc-root .ywcc-stags-option {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--ywcc-line-strong);
+    border-radius: 9px;
+    background: var(--ywcc-surface-2);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-fixed-item.is-drop {
+    outline: 2px solid var(--ywcc-flame);
+    outline-offset: 1px;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-chip,
+#ywcc-root.ywcc-root .ywcc-stags-handle,
+#ywcc-root.ywcc-root .ywcc-stags-remove {
+    border: 0 !important;
+    min-width: 0;
+    min-height: 28px;
+    padding: 4px 8px;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: var(--ywcc-ink) !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-chip {
+    overflow-wrap: anywhere;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-chip.is-on,
+#ywcc-root.ywcc-root .ywcc-stags-chip.is-fixed {
+    background: linear-gradient(135deg, var(--ywcc-flame), var(--ywcc-accent-2)) !important;
+    color: var(--ywcc-on-flame) !important;
+    font-weight: 600;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-handle,
+#ywcc-root.ywcc-root .ywcc-stags-remove {
+    min-width: 26px;
+    flex: none;
+    padding: 4px 6px;
+    text-align: center;
+    color: var(--ywcc-muted) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-handle {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    border-right: 1px solid var(--ywcc-line) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-handle:active {
+    cursor: grabbing;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-remove {
+    border-left: 1px solid var(--ywcc-line) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--ywcc-line-strong) !important;
+    border-radius: 9px;
+    background: var(--ywcc-surface-2) !important;
+    background-color: var(--ywcc-surface-2) !important;
+    color: var(--ywcc-ink) !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: var(--yw-fs-body);
+    box-sizing: border-box;
+    outline: none;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="light"] .ywcc-stags-input {
+    background: rgba(255, 255, 255, 0.96) !important;
+    background-color: rgba(255, 255, 255, 0.96) !important;
+    color-scheme: light;
+}
+
+#ywcc-root.ywcc-root[data-ywcc-theme="dark"] .ywcc-stags-input {
+    color-scheme: dark;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-input:focus {
+    border-color: var(--ywcc-flame) !important;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-form .ywcc-stags-input {
+    flex: 1 1 auto;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-add-btn {
+    flex: none;
+    min-height: 34px;
+    white-space: nowrap;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-empty {
+    color: var(--ywcc-muted);
+    font-size: var(--yw-fs-meta);
+    padding: 4px 2px;
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+    color: var(--ywcc-muted);
+    font-size: var(--yw-fs-meta);
+}
+
+#ywcc-root.ywcc-root .ywcc-stags-status {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+    #ywcc-root.ywcc-root .ywcc-stags-input,
+    #ywcc-root.ywcc-root .ywcc-stags-add-btn {
+        min-height: 38px;
+    }
+    #ywcc-root.ywcc-root .ywcc-stags-chip,
+    #ywcc-root.ywcc-root .ywcc-stags-handle,
+    #ywcc-root.ywcc-root .ywcc-stags-remove {
+        min-height: 32px;
+    }
 }
 
 #ywcc-root.ywcc-root .ywcc-editor-foot {
